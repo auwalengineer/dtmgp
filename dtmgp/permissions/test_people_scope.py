@@ -49,6 +49,8 @@ class TestPeopleScope(FrappeTestCase):
 			last_name="Test",
 			grade_level="GL 08",
 			verification_status="Verified",
+			department=self._department(self.makurdi),
+			**self._required_create_args(),
 		)
 
 		items = list_employees(self.makurdi, search=created["name"])["items"]
@@ -169,6 +171,42 @@ class TestPeopleScope(FrappeTestCase):
 		for secret in ("22212345678", "12345678901", "0123456789"):
 			self.assertNotIn(secret, serialized)
 
+	def test_web_app_create_requires_the_mandatory_fields(self):
+		department = self._department(self.makurdi)
+		frappe.set_user(self.hr_officer.name)
+		with self.assertRaises(frappe.ValidationError) as missing:
+			save_employee("Ada", self.makurdi, "Female", "1990-01-01", "2020-01-01", department=department)
+		for label in ("Last name", "BVN", "Local Govt. of Payment (pay point)", "Staff phone number", "LG of Origin", "Council Ward"):
+			self.assertIn(label, str(missing.exception))
+		with self.assertRaises(frappe.ValidationError) as no_department:
+			save_employee("Ada", self.makurdi, "Female", "1990-01-01", "2020-01-01", last_name="Ochai", **self._required_create_args())
+		self.assertIn("Department", str(no_department.exception))
+		with self.assertRaises(frappe.ValidationError):
+			save_employee(
+				"Ada", self.makurdi, "Female", "1990-01-01", "2020-01-01", last_name="Ochai",
+				department=self._department(self.gboko), **self._required_create_args(),
+			)
+
+	def test_editing_an_incomplete_record_in_the_web_app_requires_completing_it(self):
+		legacy = self._make_employee(self.makurdi, complete=False)
+		frappe.set_user(self.hr_officer.name)
+		with self.assertRaises(frappe.ValidationError) as missing:
+			update_employee(legacy, {"dtmgp_rank": "Officer"})
+		self.assertIn("BVN", str(missing.exception))
+		self.assertIsNone(frappe.db.get_value("Employee", legacy, "dtmgp_rank"))
+		# No changes, and system-style saves such as a photo update, are not blocked.
+		self.assertEqual(update_employee(legacy, {})["changed"], [])
+		set_employee_image(legacy, None)
+
+		update_employee(legacy, {
+			"dtmgp_rank": "Officer", "department": self._department(self.makurdi), "dtmgp_bvn": self._digits(11),
+			"cell_number": "08031111111", "dtmgp_local_govt_of_payment": "Makurdi", "dtmgp_lg_of_origin": "Otukpo",
+			"dtmgp_council_ward": "Ward 3",
+		})
+		self.assertEqual(frappe.db.get_value("Employee", legacy, "dtmgp_rank"), "Officer")
+		with self.assertRaises(frappe.ValidationError):
+			update_employee(legacy, {"dtmgp_council_ward": "  "})
+
 	def test_photo_cannot_be_set_across_lga(self):
 		employee = self._make_employee(self.gboko)
 		file_url = self._attach_image(employee)
@@ -272,14 +310,35 @@ class TestPeopleScope(FrappeTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			update_employee(own, {"dtmgp_rank": "X"})
 
-	def _make_employee(self, company):
-		gender = "Male"
-		return frappe.get_doc(
-			{
-				"doctype": "Employee", "first_name": "Photo", "last_name": uuid4().hex[:6], "company": company,
-				"gender": gender, "date_of_birth": "1990-01-01", "date_of_joining": "2020-01-01", "status": "Active",
-			}
-		).insert().name
+	def _make_employee(self, company, complete=True):
+		"""An Employee; complete=False mimics an older/imported record missing web-app required fields."""
+		values = {
+			"doctype": "Employee", "first_name": "Photo", "last_name": uuid4().hex[:6], "company": company,
+			"gender": "Male", "date_of_birth": "1990-01-01", "date_of_joining": "2020-01-01", "status": "Active",
+		}
+		if complete:
+			values.update({
+				"department": self._department(company), "dtmgp_bvn": self._digits(11), "cell_number": "08030000000",
+				"dtmgp_local_govt_of_payment": "Makurdi", "dtmgp_lg_of_origin": "Gboko", "dtmgp_council_ward": "Ward 1",
+			})
+		return frappe.get_doc(values).insert().name
+
+	def _department(self, company):
+		existing = frappe.get_all("Department", filters={"company": company, "is_group": 0}, pluck="name", limit=1)
+		if existing:
+			return existing[0]
+		return frappe.get_doc({
+			"doctype": "Department", "department_name": f"Test {uuid4().hex[:6]}", "company": company, "parent_department": "All Departments",
+		}).insert(ignore_permissions=True).name
+
+	def _digits(self, length):
+		return str(uuid4().int)[:length]
+
+	def _required_create_args(self):
+		return {
+			"bvn": self._digits(11), "local_govt_of_payment": "Makurdi", "cell_number": "08030000000",
+			"lg_of_origin": "Gboko", "council_ward": "Ward 1",
+		}
 
 	def _attach_image(self, employee, extension="png"):
 		return frappe.get_doc(

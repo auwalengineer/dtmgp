@@ -223,3 +223,4 @@ body.drawer-open { overflow: hidden; }
 .employee-photo-panel, .profile-sections, .profile-note { margin-left: 20px; margin-right: 20px; }
 .profile-note { margin-bottom: 20px; }
 @media (max-width: 760px) { .employee-photo-panel, .profile-sections, .profile-note { margin-left: 12px; margin-right: 12px; } }
+.sr-only { border: 0; clip: rect(0 0 0 0); height: 1px; margin: -1px; overflow: hidden; padding: 0; position: absolute; white-space: nowrap; width: 1px; }

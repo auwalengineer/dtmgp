@@ -182,3 +182,46 @@ test("staff profile picker searches the whole LGA on the server", async ({ page 
   expect(profileResults.violations.filter(item => item.impact === "critical" || item.impact === "serious")).toEqual([]);
   await page.screenshot({ path: test.info().outputPath("employee-profile.png"), fullPage: true });
 });
+
+test("add employee form requires the mandatory fields and sends them", async ({ page }) => {
+  await mockSession(page, "HR Officer", true);
+  let saved: Record<string, string> | null = null;
+  await page.route("**/api/method/dtmgp.api.v1.people.get_dashboard**", route => route.fulfill({ json: { message: { total: 0, active: 0, verified: 0, on_leave: 0, needs_attention: 0, can_manage: true } } }));
+  await page.route("**/api/method/dtmgp.api.v1.people.get_form_options**", route => route.fulfill({ json: { message: {
+    departments: ["Works - MKD"], designations: ["Clerk"], genders: ["Male", "Female"], statuses: ["Active", "Inactive", "Suspended", "Left"],
+    verification_statuses: ["Pending", "Verified", "Review Due"], grade_levels: [], pay_points: ["Gboko", "Makurdi"],
+  } } }));
+  await page.route("**/api/method/dtmgp.api.v1.hr.list_lga_companies**", route => route.fulfill({ json: { message: [makurdi] } }));
+  await page.route("**/api/method/dtmgp.api.v1.people.list_employees**", route => route.fulfill({ json: { message: { items: [], total: 0, page: 1, page_size: 25 } } }));
+  await page.route("**/api/method/dtmgp.api.v1.people.save_employee", route => {
+    saved = JSON.parse(route.request().postData() || "{}");
+    return route.fulfill({ json: { message: { name: "HR-EMP-00009", employee_name: "Ada Ochai" } } });
+  });
+  await page.goto("/people");
+  await page.getByRole("button", { name: "Add employee" }).click();
+  const dialog = page.locator(".employee-modal");
+  for (const name of ["Last name", "BVN", "Department", "Local govt. of payment (pay point)", "Staff phone number", "LG of origin", "Council ward"]) {
+    await expect(dialog.getByLabel(name)).toHaveAttribute("required", "");
+  }
+  // Submitting empty is stopped by the browser: nothing is sent.
+  await dialog.getByRole("button", { name: "Save employee" }).click();
+  expect(saved).toBeNull();
+  const results = await new AxeBuilder({ page }).include(".employee-modal").analyze();
+  expect(results.violations.filter(item => item.impact === "critical" || item.impact === "serious")).toEqual([]);
+  await page.screenshot({ path: test.info().outputPath("add-employee.png"), fullPage: true });
+
+  await dialog.getByLabel("First name").fill("Ada");
+  await dialog.getByLabel("Last name").fill("Ochai");
+  await dialog.getByLabel("Gender").selectOption("Female");
+  await dialog.getByLabel("Date of birth").fill("1990-04-02");
+  await dialog.getByLabel("BVN").fill("22212345678");
+  await dialog.getByLabel("Staff phone number").fill("08030000000");
+  await dialog.getByLabel("Date joined").fill("2020-01-06");
+  await dialog.getByLabel("Department").selectOption("Works - MKD");
+  await dialog.getByLabel("Local govt. of payment (pay point)").selectOption("Makurdi");
+  await dialog.getByLabel("LG of origin").fill("Otukpo");
+  await dialog.getByLabel("Council ward").fill("Ward 2");
+  await dialog.getByRole("button", { name: "Save employee" }).click();
+  await expect.poll(() => saved).not.toBeNull();
+  expect(saved).toMatchObject({ last_name: "Ochai", bvn: "22212345678", department: "Works - MKD", local_govt_of_payment: "Makurdi", cell_number: "08030000000", lg_of_origin: "Otukpo", council_ward: "Ward 2" });
+});

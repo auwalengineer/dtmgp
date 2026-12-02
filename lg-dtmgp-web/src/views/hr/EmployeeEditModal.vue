@@ -41,11 +41,22 @@ const editSchema = z.object({
   }).passthrough(),
   pay_points: z.array(z.string()),
   salary_modes: z.array(z.string()),
+  required_fields: z.array(z.string()).default([]),
   banks: z.array(z.string()),
 });
 type EditPayload = z.infer<typeof editSchema>;
 
 const SECTIONS = ["Personal", "Service & appointment", "Pay & bank", "Contact & next of kin", "Origin"] as const;
+// Required in the web app (the server's list wins; see FORM_REQUIRED_EMPLOYEE_FIELDS).
+const REQUIRED: Record<string, { label: string; section: typeof SECTIONS[number] }> = {
+  last_name: { label: "Last name", section: "Personal" },
+  dtmgp_bvn: { label: "BVN", section: "Personal" },
+  department: { label: "Department", section: "Service & appointment" },
+  dtmgp_local_govt_of_payment: { label: "Local govt. of payment (pay point)", section: "Pay & bank" },
+  cell_number: { label: "Staff phone number", section: "Contact & next of kin" },
+  dtmgp_lg_of_origin: { label: "LG of origin", section: "Origin" },
+  dtmgp_council_ward: { label: "Council ward", section: "Origin" },
+};
 const activeSection = ref<typeof SECTIONS[number]>("Personal");
 const loading = ref(true);
 const saving = ref(false);
@@ -73,6 +84,14 @@ const bankMissing = computed(() => paysByBank.value && (!text(form.value.bank_na
 const photoChanged = computed(() => !!pendingPhoto.value || removePhoto.value);
 const changeCount = computed(() => changedFields.value.length + (photoChanged.value ? 1 : 0));
 const shownImage = computed(() => (pendingPreview.value || (removePhoto.value ? null : payload.value?.readonly.image)) ?? null);
+const requiredFields = computed(() => payload.value?.required_fields.length ? payload.value.required_fields : Object.keys(REQUIRED));
+const isRequired = (field: string) => requiredFields.value.includes(field);
+const missingRequired = computed(() => requiredFields.value.filter((field) => !text(form.value[field as keyof FormValues])));
+// Per-field "Required" messages appear after the first save attempt, not while typing.
+const showRequired = ref(false);
+const requiredError = (field: string) => (showRequired.value && isRequired(field) && !text(form.value[field as keyof FormValues]) ? "Required" : "");
+const fieldError = (field: string, other = "") => other || requiredError(field);
+const missingIn = (section: typeof SECTIONS[number]) => missingRequired.value.filter((field) => REQUIRED[field]?.section === section).length;
 const hasClientErrors = computed(() => !!identityError(form.value.dtmgp_bvn) || !!identityError(form.value.dtmgp_nin) || (isLeaving.value && !form.value.relieving_date) || !!accountError.value || bankMissing.value);
 
 function clearPendingPhoto() {
@@ -109,6 +128,13 @@ async function load() {
 
 async function save() {
   if (!changeCount.value) { emit("close"); return; }
+  if (changedFields.value.length && missingRequired.value.length) {
+    showRequired.value = true;
+    const first = REQUIRED[missingRequired.value[0]];
+    if (first) activeSection.value = first.section;
+    error.value = `Please fill in the required fields: ${missingRequired.value.map((field) => REQUIRED[field]?.label ?? field).join(", ")}.`;
+    return;
+  }
   if (hasClientErrors.value) { error.value = "Please fix the highlighted fields."; return; }
   saving.value = true;
   error.value = "";
@@ -145,7 +171,7 @@ onBeforeUnmount(clearPendingPhoto);
 
 <template>
   <div class="modal-backdrop" @click.self="emit('close')">
-    <form class="user-modal employee-edit-modal" aria-labelledby="employee-edit-title" @submit.prevent="save">
+    <form class="user-modal employee-edit-modal" aria-labelledby="employee-edit-title" novalidate @submit.prevent="save">
       <header class="employee-edit-header">
         <EmployeeAvatar v-if="payload" :name="payload.readonly.employee_name" :image="shownImage" large expandable />
         <div>
@@ -164,19 +190,19 @@ onBeforeUnmount(clearPendingPhoto);
       <CameraCapture v-else-if="showCamera" @captured="onPhotoCaptured" @cancel="showCamera = false" />
       <template v-else-if="payload">
         <nav class="employee-edit-tabs" aria-label="Employee record sections">
-          <button v-for="section in SECTIONS" :key="section" type="button" :class="{ active: activeSection === section }" :aria-pressed="activeSection === section" @click="activeSection = section">{{ section }}</button>
+          <button v-for="section in SECTIONS" :key="section" type="button" :class="{ active: activeSection === section }" :aria-pressed="activeSection === section" @click="activeSection = section">{{ section }}<span v-if="showRequired && missingIn(section)" class="employee-edit-missing" :aria-label="`${missingIn(section)} required field${missingIn(section) === 1 ? '' : 's'} missing`">{{ missingIn(section) }}</span></button>
         </nav>
 
         <div v-show="activeSection === 'Personal'" class="form-grid">
           <TextField v-model="form.first_name" label="First name" required />
           <TextField v-model="form.middle_name" label="Middle name" />
-          <TextField v-model="form.last_name" label="Last name" />
+          <TextField v-model="form.last_name" label="Last name" :required="isRequired('last_name')" :error="requiredError('last_name')" />
           <SelectField v-model="form.gender" label="Gender" required :options="toOptions(options.genders)" placeholder="Select gender" />
           <DateField v-model="form.date_of_birth" label="Date of birth" required />
           <TextField v-model="form.dtmgp_grade_level" label="Grade level" placeholder="GL 08" />
           <TextField v-model="form.dtmgp_step" label="Step" type="number" />
           <TextField v-model="form.dtmgp_rank" label="Rank" />
-          <TextField v-model="form.dtmgp_bvn" label="BVN" :maxlength="11" :error="identityError(form.dtmgp_bvn)" />
+          <TextField v-model="form.dtmgp_bvn" label="BVN" :maxlength="11" :required="isRequired('dtmgp_bvn')" :error="fieldError('dtmgp_bvn', identityError(form.dtmgp_bvn))" />
           <TextField v-model="form.dtmgp_nin" label="NIN" :maxlength="11" :error="identityError(form.dtmgp_nin)" />
           <TextareaField v-model="form.dtmgp_qualifications" label="Qualifications" placeholder="e.g. B.Sc Accounting (2010), ANAN" />
         </div>
@@ -186,7 +212,7 @@ onBeforeUnmount(clearPendingPhoto);
           <SelectField v-model="form.status" label="Employment status" required :options="toOptions(options.statuses)" />
           <DateField v-if="isLeaving" v-model="form.relieving_date" label="Relieving date" required :error="isLeaving && !form.relieving_date ? 'Required when status is Left' : ''" />
           <TextField v-if="isLeaving" v-model="form.reason_for_leaving" label="Reason for leaving" />
-          <SelectField v-model="form.department" label="Department" :options="withNone(options.departments, 'Unassigned')" />
+          <SelectField v-model="form.department" label="Department" :required="isRequired('department')" :error="requiredError('department')" :options="withNone(options.departments, isRequired('department') ? 'Select department' : 'Unassigned')" />
           <SelectField v-model="form.designation" label="Designation" :options="withNone(options.designations, 'Unassigned')" />
           <TextField v-model="form.dtmgp_schedule_of_duty" label="Schedule of duty" />
           <DateField v-model="form.date_of_joining" label="Date joined" required />
@@ -202,7 +228,7 @@ onBeforeUnmount(clearPendingPhoto);
         </div>
 
         <div v-show="activeSection === 'Pay & bank'" class="form-grid">
-          <SelectField v-model="form.dtmgp_local_govt_of_payment" label="Local govt. of payment (pay point)" :options="withNone(payload.pay_points)" />
+          <SelectField v-model="form.dtmgp_local_govt_of_payment" label="Local govt. of payment (pay point)" :required="isRequired('dtmgp_local_govt_of_payment')" :error="requiredError('dtmgp_local_govt_of_payment')" :options="withNone(payload.pay_points, 'Select pay point')" />
           <SelectField v-model="form.salary_mode" label="Salary mode" :options="withNone(payload.salary_modes)" />
           <SelectField v-if="payload.banks.length" v-model="form.bank_name" label="Bank" :required="paysByBank" :options="withNone(payload.banks, 'Select bank')" :error="paysByBank && !form.bank_name ? 'Required when salary mode is Bank' : ''" />
           <TextField v-else v-model="form.bank_name" label="Bank" :required="paysByBank" :error="paysByBank && !form.bank_name ? 'Required when salary mode is Bank' : ''" />
@@ -211,7 +237,7 @@ onBeforeUnmount(clearPendingPhoto);
         </div>
 
         <div v-show="activeSection === 'Contact & next of kin'" class="form-grid">
-          <TextField v-model="form.cell_number" label="Phone number" type="tel" />
+          <TextField v-model="form.cell_number" label="Staff phone number" type="tel" :required="isRequired('cell_number')" :error="requiredError('cell_number')" />
           <TextField v-model="form.personal_email" label="Personal email" type="email" />
           <TextField v-model="form.person_to_be_contacted" label="Emergency contact name" />
           <TextField v-model="form.relation" label="Relationship" />
@@ -219,8 +245,8 @@ onBeforeUnmount(clearPendingPhoto);
         </div>
 
         <div v-show="activeSection === 'Origin'" class="form-grid">
-          <TextField v-model="form.dtmgp_lg_of_origin" label="LG of origin" />
-          <TextField v-model="form.dtmgp_council_ward" label="Council ward" />
+          <TextField v-model="form.dtmgp_lg_of_origin" label="LG of origin" :required="isRequired('dtmgp_lg_of_origin')" :error="requiredError('dtmgp_lg_of_origin')" />
+          <TextField v-model="form.dtmgp_council_ward" label="Council ward" :required="isRequired('dtmgp_council_ward')" :error="requiredError('dtmgp_council_ward')" />
           <p class="employee-edit-derived full-field">The LGA can't be changed here: use a posting or transfer to move staff between LGAs.</p>
         </div>
       </template>
@@ -234,6 +260,7 @@ onBeforeUnmount(clearPendingPhoto);
 .employee-edit-modal { max-width: 820px; }
 .employee-edit-header { align-items: center; display: flex; flex-wrap: wrap; gap: 16px; }
 .employee-edit-header h2 { margin: 0; }
+.employee-edit-missing { background: #a4262c; border-radius: 9px; color: #fff; display: inline-block; font-size: .62rem; font-weight: 700; line-height: 16px; margin-left: 6px; min-width: 16px; padding: 0 4px; text-align: center; }
 .employee-edit-photo-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .employee-edit-photo-actions button { align-items: center; display: inline-flex; gap: 6px; }
 .employee-edit-photo-actions small { color: var(--muted); font-size: .72rem; }

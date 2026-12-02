@@ -1,6 +1,6 @@
 export interface Dashboard { total: number; active: number; verified: number; on_leave: number; needs_attention: number; can_manage: boolean }
 export interface Employee { name: string; employee_name: string; first_name: string; last_name: string; company: string; department: string | null; designation: string | null; status: string; date_of_joining: string; date_of_birth: string; gender: string; image?: string | null; dtmgp_grade_level: string; dtmgp_verification_status: string }
-export interface Options { departments: string[]; designations: string[]; genders: string[]; statuses: string[]; verification_statuses: string[]; grade_levels?: string[] }
+export interface Options { departments: string[]; designations: string[]; genders: string[]; statuses: string[]; verification_statuses: string[]; grade_levels?: string[]; pay_points?: string[]; required_fields?: string[] }
 /** Staff-directory list filters; an empty string means "any". */
 export interface DirectoryFilters { status: string; gender: string; designation: string; grade_level: string; verification_status: string }
 export function emptyDirectoryFilters(): DirectoryFilters { return { status: "", gender: "", designation: "", grade_level: "", verification_status: "" }; }

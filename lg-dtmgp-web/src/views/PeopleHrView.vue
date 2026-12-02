@@ -65,7 +65,7 @@ const form = ref<Record<string, string | number>>({});
 const saving = ref(false);
 
 function emptyEmployeeForm() {
-  return { first_name: "", last_name: "", company: session.activeLga, gender: "", date_of_birth: "", date_of_joining: "", department: "", designation: "", grade_level: "", status: "Active", verification_status: "Pending" };
+  return { first_name: "", last_name: "", company: session.activeLga, gender: "", date_of_birth: "", date_of_joining: "", department: "", designation: "", grade_level: "", status: "Active", verification_status: "Pending", bvn: "", cell_number: "", local_govt_of_payment: "", lg_of_origin: "", council_ward: "" };
 }
 function scopeQuery() { return `company=${encodeURIComponent(session.activeLga)}`; }
 function shortLga() { return session.activeLga.replace(" Local Government Area", " LGA"); }
@@ -240,7 +240,24 @@ watch(() => session.activeLga, loadModule, { immediate: true });
     </section>
   </template>
 
-  <div v-if="showEmployeeForm" class="modal-backdrop" @click.self="showEmployeeForm = false"><form class="user-modal employee-modal" @submit.prevent="saveEmployee"><h2>Add employee</h2><div class="form-grid"><label>First name<input v-model="employeeForm.first_name" required /></label><label>Last name<input v-model="employeeForm.last_name" /></label><label>Gender<select v-model="employeeForm.gender" required><option value="" disabled>Select gender</option><option v-for="item in options.genders" :key="item">{{ item }}</option></select></label><label>Date of birth<input v-model="employeeForm.date_of_birth" type="date" required /></label><label>Date joined<input v-model="employeeForm.date_of_joining" type="date" required /></label><label>Department<select v-model="employeeForm.department"><option value="">Unassigned</option><option v-for="item in options.departments" :key="item">{{ item }}</option></select></label><label>Designation<select v-model="employeeForm.designation"><option value="">Unassigned</option><option v-for="item in options.designations" :key="item">{{ item }}</option></select></label><label>Grade level<input v-model="employeeForm.grade_level" placeholder="GL 08" /></label><label>Employment status<select v-model="employeeForm.status"><option v-for="item in options.statuses" :key="item">{{ item }}</option></select></label></div><p v-if="error" class="login-error" role="alert">{{ error }}</p><footer><button type="button" class="secondary-action" @click="showEmployeeForm = false">Cancel</button><button class="primary-action" :disabled="saving">{{ saving ? "Saving..." : "Save employee" }}</button></footer></form></div>
+  <div v-if="showEmployeeForm" class="modal-backdrop" @click.self="showEmployeeForm = false"><form class="user-modal employee-modal" @submit.prevent="saveEmployee"><h2>Add employee</h2>
+    <p class="modal-copy">Fields marked <span class="field-required" aria-hidden="true">*</span><span class="sr-only">with an asterisk</span> are required.</p>
+    <div class="form-grid">
+      <label><span>First name<span class="field-required" aria-hidden="true">*</span></span><input v-model="employeeForm.first_name" required /></label>
+      <label><span>Last name<span class="field-required" aria-hidden="true">*</span></span><input v-model="employeeForm.last_name" required /></label>
+      <label><span>Gender<span class="field-required" aria-hidden="true">*</span></span><select v-model="employeeForm.gender" required><option value="" disabled>Select gender</option><option v-for="item in options.genders" :key="item">{{ item }}</option></select></label>
+      <label><span>Date of birth<span class="field-required" aria-hidden="true">*</span></span><input v-model="employeeForm.date_of_birth" type="date" required /></label>
+      <label><span>BVN<span class="field-required" aria-hidden="true">*</span></span><input v-model="employeeForm.bvn" inputmode="numeric" pattern="\d{11}" maxlength="11" title="11 digits" required /></label>
+      <label><span>Staff phone number<span class="field-required" aria-hidden="true">*</span></span><input v-model="employeeForm.cell_number" type="tel" required /></label>
+      <label><span>Date joined<span class="field-required" aria-hidden="true">*</span></span><input v-model="employeeForm.date_of_joining" type="date" required /></label>
+      <label><span>Department<span class="field-required" aria-hidden="true">*</span></span><select v-model="employeeForm.department" required><option value="" disabled>Select department</option><option v-for="item in options.departments" :key="item">{{ item }}</option></select></label>
+      <label>Designation<select v-model="employeeForm.designation"><option value="">Unassigned</option><option v-for="item in options.designations" :key="item">{{ item }}</option></select></label>
+      <label>Grade level<input v-model="employeeForm.grade_level" placeholder="GL 08" /></label>
+      <label><span>Employment status<span class="field-required" aria-hidden="true">*</span></span><select v-model="employeeForm.status" required><option v-for="item in options.statuses" :key="item">{{ item }}</option></select></label>
+      <label><span>Local govt. of payment (pay point)<span class="field-required" aria-hidden="true">*</span></span><select v-model="employeeForm.local_govt_of_payment" required><option value="" disabled>Select pay point</option><option v-for="item in options.pay_points ?? []" :key="item">{{ item }}</option></select></label>
+      <label><span>LG of origin<span class="field-required" aria-hidden="true">*</span></span><input v-model="employeeForm.lg_of_origin" required /></label>
+      <label><span>Council ward<span class="field-required" aria-hidden="true">*</span></span><input v-model="employeeForm.council_ward" required /></label>
+    </div><p v-if="error" class="login-error" role="alert">{{ error }}</p><footer><button type="button" class="secondary-action" @click="showEmployeeForm = false">Cancel</button><button class="primary-action" :disabled="saving">{{ saving ? "Saving..." : "Save employee" }}</button></footer></form></div>
 
   <div v-if="showForm" class="modal-backdrop" @click.self="showForm = false"><form class="user-modal" @submit.prevent="saveForm">
     <template v-if="formKind === 'plan'"><h2>New staffing plan</h2><div class="form-grid"><label>Department<select v-model="form.department" required><option value="" disabled>Select department</option><option v-for="item in options.departments" :key="item">{{ item }}</option></select></label><label>Designation<select v-model="form.designation" required><option value="" disabled>Select designation</option><option v-for="item in options.designations" :key="item">{{ item }}</option></select></label><label>From date<input v-model="form.from_date" type="date" required /></label><label>To date<input v-model="form.to_date" type="date" required /></label><label>Vacancies<input v-model.number="form.vacancies" type="number" min="0" required /></label></div></template>

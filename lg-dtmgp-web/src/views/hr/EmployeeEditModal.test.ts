@@ -8,14 +8,15 @@ const EDIT_PAYLOAD = {
     relieving_date: null, reason_for_leaving: null, employee_number: "MKD/001", dtmgp_grade_level: "GL 08",
     dtmgp_step: 3, dtmgp_rank: null, dtmgp_schedule_of_duty: null, dtmgp_verification_status: "Pending",
     dtmgp_date_of_first_appointment: "2010-01-04", dtmgp_date_of_present_appointment: null, date_of_retirement: "2040-05-01",
-    dtmgp_local_govt_of_payment: "Makurdi", salary_mode: "Bank", bank_name: "Zenith Bank Plc", bank_ac_no: "1012345678", cell_number: null, personal_email: null, person_to_be_contacted: null,
-    relation: null, emergency_phone_number: null, dtmgp_lg_of_origin: null, dtmgp_council_ward: null,
-    dtmgp_bvn: null, dtmgp_nin: null, dtmgp_qualifications: null,
+    dtmgp_local_govt_of_payment: "Makurdi", salary_mode: "Bank", bank_name: "Zenith Bank Plc", bank_ac_no: "1012345678", cell_number: "08030000000", personal_email: null, person_to_be_contacted: null,
+    relation: null, emergency_phone_number: null, dtmgp_lg_of_origin: "Gboko", dtmgp_council_ward: "Ward 1",
+    dtmgp_bvn: "22212345678", dtmgp_nin: null, dtmgp_qualifications: null,
   },
   readonly: { name: "HR-EMP-0001", employee_name: "Aondo Terver", company: "Makurdi Local Government Area", image: null, dtmgp_retire_year_by_age: "2040-05-01", dtmgp_retire_year_by_appointment: "2045-01-04" },
   pay_points: ["Gboko", "Makurdi"],
   salary_modes: ["Bank", "Cash", "Cheque"],
   banks: ["First Bank of Nigeria Limited", "Zenith Bank Plc"],
+  required_fields: ["last_name", "dtmgp_bvn", "department", "dtmgp_local_govt_of_payment", "cell_number", "dtmgp_lg_of_origin", "dtmgp_council_ward"],
 };
 
 const apiRequest = vi.fn((path: string, _options?: RequestInit): Promise<unknown> =>
@@ -43,7 +44,7 @@ async function mountModal() {
   return wrapper;
 }
 async function openSection(wrapper: Awaited<ReturnType<typeof mountModal>>, name: string) {
-  await wrapper.findAll(".employee-edit-tabs button").find((button) => button.text() === name)!.trigger("click");
+  await wrapper.findAll(".employee-edit-tabs button").find((button) => button.text().startsWith(name))!.trigger("click");
 }
 function inputLabelled(wrapper: Awaited<ReturnType<typeof mountModal>>, label: string) {
   return wrapper.findAll("label.field").find((field) => field.find("span").text().replace("*", "") === label)!.find("input, select, textarea");
@@ -118,5 +119,41 @@ describe("EmployeeEditModal", () => {
     expect(apiRequest).toHaveBeenCalledWith(expect.stringContaining("set_employee_image"), expect.objectContaining({ body: JSON.stringify({ employee: "HR-EMP-0001", file_url: "/private/files/employee-photo.jpg" }) }));
     expect(apiRequest.mock.calls.some(([path]) => path.includes("update_employee"))).toBe(false);
     expect(wrapper.emitted("saved")![0][0]).toMatchObject({ changed: ["image"] });
+  });
+
+  it("requires the mandatory fields before saving and opens the tab with the first gap", async () => {
+    // An older record missing its phone number, LG of origin and council ward.
+    apiRequest.mockImplementationOnce(() => Promise.resolve({
+      ...EDIT_PAYLOAD, values: { ...EDIT_PAYLOAD.values, cell_number: null, dtmgp_lg_of_origin: null, dtmgp_council_ward: "" },
+    }));
+    const wrapper = await mountModal();
+    await openSection(wrapper, "Service & appointment");
+    await inputLabelled(wrapper, "Schedule of duty").setValue("Morning");
+    await wrapper.find("form").trigger("submit");
+    await flushPromises();
+
+    expect(apiRequest).not.toHaveBeenCalledWith(expect.stringContaining("update_employee"), expect.anything());
+    expect(wrapper.text()).toContain("Please fill in the required fields: Staff phone number, LG of origin, Council ward.");
+    expect(wrapper.find(".employee-edit-tabs button.active").text()).toContain("Contact & next of kin");
+    expect(inputLabelled(wrapper, "Staff phone number").attributes("aria-invalid")).toBe("true");
+    const originTab = wrapper.findAll(".employee-edit-tabs button").find((button) => button.text().startsWith("Origin"))!;
+    expect(originTab.find(".employee-edit-missing").text()).toBe("2");
+
+    await inputLabelled(wrapper, "Staff phone number").setValue("08031112222");
+    await openSection(wrapper, "Origin");
+    await inputLabelled(wrapper, "LG of origin").setValue("Otukpo");
+    await inputLabelled(wrapper, "Council ward").setValue("Ward 4");
+    await wrapper.find("form").trigger("submit");
+    await flushPromises();
+    const call = apiRequest.mock.calls.find(([path]) => path.includes("update_employee"))!;
+    expect(JSON.parse(String(call[1]?.body)).values).toMatchObject({ cell_number: "08031112222", dtmgp_lg_of_origin: "Otukpo", dtmgp_council_ward: "Ward 4" });
+  });
+
+  it("marks the mandatory fields with an asterisk", async () => {
+    const wrapper = await mountModal();
+    const label = (name: string) => wrapper.findAll("label.field").find((field) => field.find("span").text().replace("*", "") === name)!;
+    expect(label("Last name").find(".field-required").exists()).toBe(true);
+    expect(label("BVN").find(".field-required").exists()).toBe(true);
+    expect(label("Middle name").find(".field-required").exists()).toBe(false);
   });
 });

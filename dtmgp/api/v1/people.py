@@ -30,6 +30,18 @@ EDITABLE_EMPLOYEE_FIELDS = (
 )
 READONLY_EMPLOYEE_FIELDS = ("name", "employee_name", "company", "image", EMPLOYEE_RETIRE_BY_AGE_FIELD, EMPLOYEE_RETIRE_BY_SERVICE_FIELD)
 REQUIRED_EMPLOYEE_FIELDS = ("first_name", "gender", "date_of_birth", "date_of_joining", "status")
+# Also required whenever staff are added or edited through the web app. Deliberately
+# not mandatory on the DocType: Desk, data import and system saves (transfers, photo
+# updates) must keep working on older records that are still missing them.
+FORM_REQUIRED_EMPLOYEE_FIELDS = {
+	"last_name": "Last name",
+	"dtmgp_bvn": "BVN",
+	"department": "Department",
+	"dtmgp_local_govt_of_payment": "Local Govt. of Payment (pay point)",
+	"cell_number": "Staff phone number",
+	"dtmgp_lg_of_origin": "LG of Origin",
+	"dtmgp_council_ward": "Council Ward",
+}
 EMPLOYEE_GENDERS = ("Male", "Female")
 EMPLOYEE_STATUSES = ("Active", "Inactive", "Suspended", "Left")
 VERIFICATION_STATUSES = ("Pending", "Verified", "Review Due")
@@ -69,6 +81,17 @@ def get_workforce_dashboard(company=None):
 	may see (or just the one requested LGA). Aggregates only — no per-person fields."""
 	require_hr_access()
 	return get_workforce_summary(get_requested_companies(company))
+
+
+def _validate_form_required(doc):
+	"""Every web-app required field is filled, and the department is in the employee's LGA."""
+	missing = [label for field, label in FORM_REQUIRED_EMPLOYEE_FIELDS.items() if not str(doc.get(field) or "").strip()]
+	if missing:
+		frappe.throw(f"Please fill in the required fields: {', '.join(missing)}", title="Required fields missing")
+	if frappe.db.get_value("Department", doc.department, "company") != doc.company:
+		frappe.throw("The department must belong to the employee's LGA")
+	if doc.get("dtmgp_local_govt_of_payment") not in {lga.name for lga in BENUE_LGAS}:
+		frappe.throw("Local Govt. of Payment must be one of the Benue LGAs")
 
 
 def employee_photo_fields(doc):
@@ -156,6 +179,8 @@ def get_form_options(company=None):
 		"statuses": list(EMPLOYEE_STATUSES),
 		"verification_statuses": list(VERIFICATION_STATUSES),
 		"grade_levels": _grade_levels(companies),
+		"pay_points": [lga.name for lga in BENUE_LGAS],
+		"required_fields": list(FORM_REQUIRED_EMPLOYEE_FIELDS),
 	}
 
 
@@ -186,6 +211,11 @@ def save_employee(
 	grade_level=None,
 	status="Active",
 	verification_status="Pending",
+	bvn=None,
+	local_govt_of_payment=None,
+	cell_number=None,
+	lg_of_origin=None,
+	council_ward=None,
 ):
 	require_hr_access(write=True)
 	_validate_company(company)
@@ -207,6 +237,14 @@ def save_employee(
 	doc.status = status
 	doc.set(EMPLOYEE_GRADE_FIELD, (grade_level or "").strip())
 	doc.set(EMPLOYEE_VERIFICATION_FIELD, verification_status)
+	# On an edit, an omitted value keeps what's stored rather than blanking it.
+	for field, value in (
+		("dtmgp_bvn", bvn), ("dtmgp_local_govt_of_payment", local_govt_of_payment), ("cell_number", cell_number),
+		("dtmgp_lg_of_origin", lg_of_origin), ("dtmgp_council_ward", council_ward),
+	):
+		if value is not None or not employee:
+			doc.set(field, (value or "").strip() or None)
+	_validate_form_required(doc)
 	if employee:
 		doc.save()
 	else:
@@ -226,6 +264,7 @@ def get_employee_for_edit(employee):
 		"readonly": {**{field: doc.get(field) for field in READONLY_EMPLOYEE_FIELDS}, **employee_photo_fields(doc)},
 		"pay_points": [lga.name for lga in BENUE_LGAS],
 		"salary_modes": list(SALARY_MODES),
+		"required_fields": list(FORM_REQUIRED_EMPLOYEE_FIELDS),
 		# bank_name may be a Select (Nigerian banks, via property setter) or free text; return its options if any.
 		"banks": [option for option in (frappe.get_meta("Employee").get_field("bank_name").options or "").split("\n") if option],
 	}
@@ -267,6 +306,8 @@ def update_employee(employee, values):
 	# imported record with incomplete bank data isn't blocked.
 	if set(changed) & set(BANK_FIELDS) and doc.salary_mode == "Bank" and not (doc.bank_name and doc.bank_ac_no):
 		frappe.throw("Bank name and account number are required when salary mode is Bank")
+	# Checked on the resulting record, so editing an older record means completing it.
+	_validate_form_required(doc)
 	doc.save()
 	# Field names only, never values: the set includes BVN/NIN and contact details.
 	record_event(
