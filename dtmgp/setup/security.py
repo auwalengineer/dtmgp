@@ -153,6 +153,9 @@ def _employee_fields():
 			"default": "Pending",
 			"insert_after": "dtmgp_schedule_of_duty",
 			"in_list_view": 1,
+			# Set only by reviewing a verification record with the fingerprint captured.
+			"read_only": 1,
+			"description": "Set automatically: Verified once a verification record with a captured fingerprint is reviewed.",
 		},
 		# Joining tab: appointment history and derived retirement dates (see dtmgp.hr.validate_employee_record).
 		{"fieldname": "dtmgp_appointment_section", "label": "Appointment & Retirement", "fieldtype": "Section Break", "insert_after": "date_of_retirement"},

@@ -10,6 +10,7 @@ from dtmgp.setup.security import (
 	EMPLOYEE_NIN_FIELD,
 	EMPLOYEE_RETIRE_BY_AGE_FIELD,
 	EMPLOYEE_RETIRE_BY_SERVICE_FIELD,
+	EMPLOYEE_VERIFICATION_FIELD,
 	RETIREMENT_AGE_YEARS,
 	RETIREMENT_SERVICE_YEARS,
 )
@@ -39,6 +40,24 @@ def validate_employee_record(doc, method=None):
 	candidates = [d for d in (by_age, by_service) if d]
 	if candidates and not doc.date_of_retirement:
 		doc.date_of_retirement = min(candidates)
+
+	# "Verified" is earned only through a reviewed verification record with the fingerprint
+	# captured (dtmgp.api.v1.hr.review_verification_record) — never typed in on Desk, import
+	# or the web app. Checked only when the value changes, so saving an older record that
+	# already reads Verified for some other reason isn't blocked.
+	if doc.get(EMPLOYEE_VERIFICATION_FIELD) == "Verified" and (doc.is_new() or doc.has_value_changed(EMPLOYEE_VERIFICATION_FIELD)):
+		if doc.is_new() or not has_fingerprint_verification(doc.name):
+			frappe.throw(
+				"An employee is marked Verified only after their fingerprint is captured and the verification record is reviewed",
+				title="Fingerprint required",
+			)
+
+
+def has_fingerprint_verification(employee):
+	"""A reviewed (Verified) verification record with the fingerprint captured exists."""
+	return bool(frappe.db.exists(
+		"DTMGP Staff Verification Record", {"employee": employee, "review_status": "Verified", "biometric_captured": 1},
+	))
 
 
 class RestrictedHRDocument(Document):
@@ -119,5 +138,7 @@ class DTMGPStaffVerificationRecord(ScopedHRDocument):
 				frappe.throw("A reviewer is required to change the review status")
 			if self.reviewed_by == self.prepared_by:
 				frappe.throw("The preparer of a verification record cannot also review it")
+			if self.review_status == "Verified" and not self.biometric_captured:
+				frappe.throw("Capture the staff member's fingerprint before marking the record Verified")
 			if self.review_status == "Exception" and not self.exception_reason:
 				frappe.throw("An exception reason is required")

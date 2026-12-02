@@ -77,7 +77,7 @@ def seed_hr_demo_data():
 		}).insert(ignore_permissions=True).name
 
 	ada = make_employee("Ada", "Terna", "Female", "1990-01-01", "2019-01-15", "Accounts - MLGA", "Accountant", "GL 08")
-	iorlumun = make_employee("Iorlumun", "Aondo", "Male", "1988-05-12", "2017-03-01", "Human Resources - MLGA", "Administrative Officer", "GL 10", verification="Verified")
+	iorlumun = make_employee("Iorlumun", "Aondo", "Male", "1988-05-12", "2017-03-01", "Human Resources - MLGA", "Administrative Officer", "GL 10")
 	mimi = make_employee("Mimi", "Kwaghga", "Female", "1965-02-20", "2005-01-01", "Human Resources - MLGA", "Administrative Assistant", "GL 06", date_of_retirement=add_days(today(), 60))
 	terzungwe = make_employee("Terzungwe", "Iyorja", "Male", "1992-07-30", "2021-09-01", "Legal - MLGA", "Business Analyst", "GL 09")
 	doosuur = make_employee("Doosuur", "Age", "Female", "1980-11-11", "2015-06-01", "Management - MLGA", "Consultant", "GL 12")

@@ -12,7 +12,7 @@ const EDIT_PAYLOAD = {
     relation: null, emergency_phone_number: null, dtmgp_lg_of_origin: "Gboko", dtmgp_council_ward: "Ward 1",
     dtmgp_bvn: "22212345678", dtmgp_nin: null, dtmgp_qualifications: null,
   },
-  readonly: { name: "HR-EMP-0001", employee_name: "Aondo Terver", company: "Makurdi Local Government Area", image: null, dtmgp_retire_year_by_age: "2040-05-01", dtmgp_retire_year_by_appointment: "2045-01-04" },
+  readonly: { name: "HR-EMP-0001", employee_name: "Aondo Terver", company: "Makurdi Local Government Area", image: null, dtmgp_verification_status: "Pending", dtmgp_retire_year_by_age: "2040-05-01", dtmgp_retire_year_by_appointment: "2045-01-04" },
   pay_points: ["Gboko", "Makurdi"],
   salary_modes: ["Bank", "Cash", "Cheque"],
   banks: ["First Bank of Nigeria Limited", "Zenith Bank Plc"],
@@ -155,5 +155,15 @@ describe("EmployeeEditModal", () => {
     expect(label("Last name").find(".field-required").exists()).toBe(true);
     expect(label("BVN").find(".field-required").exists()).toBe(true);
     expect(label("Middle name").find(".field-required").exists()).toBe(false);
+  });
+
+  it("shows verification status read-only: it comes from fingerprint verification", async () => {
+    const wrapper = await mountModal();
+    await openSection(wrapper, "Service & appointment");
+    const status = wrapper.get('[aria-label="Verification status"]');
+    expect(status.text()).toContain("Pending");
+    expect(status.text()).toContain("fingerprint");
+    expect(status.find("select, input").exists()).toBe(false);
+    expect(wrapper.findAll("label.field").some((field) => field.text().startsWith("Verification status"))).toBe(false);
   });
 });

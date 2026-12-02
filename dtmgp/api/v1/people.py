@@ -18,17 +18,23 @@ IMAGE_EXTENSIONS = (".jpg", ".jpeg", ".png", ".webp")
 # - company (LGA): moves between LGAs go through Employee Transfer, not an edit;
 # - iban: not used for Nigerian (NUBAN) accounts;
 # - NIN verification outcome fields: set by the verification process, not by hand;
+# - verification status: Verified only via a reviewed record with the fingerprint captured;
 # - derived retire-by dates: recomputed in dtmgp.hr.validate_employee_record.
 EDITABLE_EMPLOYEE_FIELDS = (
 	"first_name", "middle_name", "last_name", "gender", "date_of_birth", "date_of_joining",
 	"department", "designation", "status", "relieving_date", "reason_for_leaving",
 	"employee_number", EMPLOYEE_GRADE_FIELD, "dtmgp_step", "dtmgp_rank", "dtmgp_schedule_of_duty",
-	EMPLOYEE_VERIFICATION_FIELD, "dtmgp_date_of_first_appointment", "dtmgp_date_of_present_appointment",
+	"dtmgp_date_of_first_appointment", "dtmgp_date_of_present_appointment",
 	"date_of_retirement", "dtmgp_local_govt_of_payment", "salary_mode", "bank_name", "bank_ac_no",
 	"cell_number", "personal_email", "person_to_be_contacted", "relation", "emergency_phone_number",
 	"dtmgp_lg_of_origin", "dtmgp_council_ward", "dtmgp_bvn", "dtmgp_nin", "dtmgp_qualifications",
 )
-READONLY_EMPLOYEE_FIELDS = ("name", "employee_name", "company", "image", EMPLOYEE_RETIRE_BY_AGE_FIELD, EMPLOYEE_RETIRE_BY_SERVICE_FIELD)
+# Verification status is shown but never edited: it becomes Verified only through a
+# reviewed verification record with the fingerprint captured (see dtmgp.hr).
+READONLY_EMPLOYEE_FIELDS = (
+	"name", "employee_name", "company", "image", EMPLOYEE_RETIRE_BY_AGE_FIELD, EMPLOYEE_RETIRE_BY_SERVICE_FIELD,
+	EMPLOYEE_VERIFICATION_FIELD,
+)
 REQUIRED_EMPLOYEE_FIELDS = ("first_name", "gender", "date_of_birth", "date_of_joining", "status")
 # Also required whenever staff are added or edited through the web app. Deliberately
 # not mandatory on the DocType: Desk, data import and system saves (transfers, photo
@@ -210,7 +216,6 @@ def save_employee(
 	designation=None,
 	grade_level=None,
 	status="Active",
-	verification_status="Pending",
 	bvn=None,
 	local_govt_of_payment=None,
 	cell_number=None,
@@ -236,7 +241,8 @@ def save_employee(
 	doc.designation = designation or None
 	doc.status = status
 	doc.set(EMPLOYEE_GRADE_FIELD, (grade_level or "").strip())
-	doc.set(EMPLOYEE_VERIFICATION_FIELD, verification_status)
+	if not employee:
+		doc.set(EMPLOYEE_VERIFICATION_FIELD, "Pending")
 	# On an edit, an omitted value keeps what's stored rather than blanking it.
 	for field, value in (
 		("dtmgp_bvn", bvn), ("dtmgp_local_govt_of_payment", local_govt_of_payment), ("cell_number", cell_number),

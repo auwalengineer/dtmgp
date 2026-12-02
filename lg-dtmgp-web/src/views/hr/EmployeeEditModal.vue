@@ -22,7 +22,7 @@ const FIELDS = [
   "first_name", "middle_name", "last_name", "gender", "date_of_birth", "date_of_joining",
   "department", "designation", "status", "relieving_date", "reason_for_leaving",
   "employee_number", "dtmgp_grade_level", "dtmgp_step", "dtmgp_rank", "dtmgp_schedule_of_duty",
-  "dtmgp_verification_status", "dtmgp_date_of_first_appointment", "dtmgp_date_of_present_appointment",
+  "dtmgp_date_of_first_appointment", "dtmgp_date_of_present_appointment",
   "date_of_retirement", "dtmgp_local_govt_of_payment", "salary_mode", "bank_name", "bank_ac_no",
   "cell_number", "personal_email", "person_to_be_contacted", "relation", "emergency_phone_number",
   "dtmgp_lg_of_origin", "dtmgp_council_ward", "dtmgp_bvn", "dtmgp_nin", "dtmgp_qualifications",
@@ -37,6 +37,7 @@ const editSchema = z.object({
     name: z.string(), employee_name: z.string(), company: z.string(), image: z.string().nullable().optional(),
     // True when `image` is a Desk attachment standing in for an empty Image field.
     image_from_attachment: z.boolean().optional(),
+    dtmgp_verification_status: z.string().nullable().optional(),
     dtmgp_retire_year_by_age: z.string().nullable().optional(), dtmgp_retire_year_by_appointment: z.string().nullable().optional(),
   }).passthrough(),
   pay_points: z.array(z.string()),
@@ -224,7 +225,11 @@ onBeforeUnmount(clearPendingPhoto);
             by length of service: <strong>{{ payload.readonly.dtmgp_retire_year_by_appointment || "—" }}</strong>
             <small>(recalculated on save)</small>
           </p>
-          <SelectField v-model="form.dtmgp_verification_status" label="Verification status" :options="toOptions(options.verification_statuses)" />
+          <div class="employee-edit-verification full-field" role="group" aria-label="Verification status">
+            <span>Verification status</span>
+            <strong :class="['verification-status', payload.readonly.dtmgp_verification_status === 'Verified' ? 'verified' : 'pending']">{{ payload.readonly.dtmgp_verification_status || "Pending" }}</strong>
+            <small>Not editable here. It becomes Verified once the staff member's fingerprint is captured and their verification record is reviewed (Verification tab).</small>
+          </div>
         </div>
 
         <div v-show="activeSection === 'Pay & bank'" class="form-grid">
@@ -260,6 +265,9 @@ onBeforeUnmount(clearPendingPhoto);
 .employee-edit-modal { max-width: 820px; }
 .employee-edit-header { align-items: center; display: flex; flex-wrap: wrap; gap: 16px; }
 .employee-edit-header h2 { margin: 0; }
+.employee-edit-verification { align-items: center; display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.employee-edit-verification > span { color: var(--muted); font-size: .78rem; font-weight: 600; }
+.employee-edit-verification small { color: var(--muted); flex-basis: 100%; font-size: .72rem; }
 .employee-edit-missing { background: #a4262c; border-radius: 9px; color: #fff; display: inline-block; font-size: .62rem; font-weight: 700; line-height: 16px; margin-left: 6px; min-width: 16px; padding: 0 4px; text-align: center; }
 .employee-edit-photo-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .employee-edit-photo-actions button { align-items: center; display: inline-flex; gap: 6px; }

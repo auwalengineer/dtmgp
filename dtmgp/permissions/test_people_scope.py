@@ -48,7 +48,6 @@ class TestPeopleScope(FrappeTestCase):
 			"2020-01-01",
 			last_name="Test",
 			grade_level="GL 08",
-			verification_status="Verified",
 			department=self._department(self.makurdi),
 			**self._required_create_args(),
 		)
@@ -56,7 +55,9 @@ class TestPeopleScope(FrappeTestCase):
 		items = list_employees(self.makurdi, search=created["name"])["items"]
 		self.assertEqual(len(items), 1)
 		self.assertEqual(items[0].company, self.makurdi)
-		self.assertEqual(get_dashboard(self.makurdi)["verified"], verified_before + 1)
+		# New staff start Pending: Verified comes only from fingerprint verification.
+		self.assertEqual(frappe.db.get_value("Employee", created["name"], "dtmgp_verification_status"), "Pending")
+		self.assertEqual(get_dashboard(self.makurdi)["verified"], verified_before)
 
 	def test_non_hr_role_cannot_access_people_api(self):
 		frappe.set_user(self.treasurer.name)

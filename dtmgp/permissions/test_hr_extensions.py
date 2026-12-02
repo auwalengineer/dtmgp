@@ -35,6 +35,7 @@ from dtmgp.api.v1.hr import (
 	submit_staffing_plan,
 	transition_verification_exercise,
 )
+from dtmgp.api.v1.people import update_employee
 from dtmgp.setup.organization import BENUE_LGAS
 from dtmgp.setup.security import EMPLOYEE_GRADE_FIELD, EMPLOYEE_VERIFICATION_FIELD, seed_security_setup
 
@@ -181,7 +182,7 @@ class TestHRExtensions(FrappeTestCase):
 		frappe.set_user(self.hr_officer.name)
 		exercise = save_verification_exercise({"company": self.makurdi, "title": "2026 Cycle", "cycle_start_date": today(), "cycle_end_date": add_days(today(), 30)})
 		transition_verification_exercise(exercise["name"], "In Progress")
-		record = save_verification_record({"company": self.makurdi, "exercise": exercise["name"], "employee": self.employee})
+		record = save_verification_record({"company": self.makurdi, "exercise": exercise["name"], "employee": self.employee, "biometric_captured": 1})
 
 		with self.assertRaises(frappe.ValidationError):
 			review_verification_record(record["name"], "Verified")
@@ -190,6 +191,31 @@ class TestHRExtensions(FrappeTestCase):
 		result = review_verification_record(record["name"], "Verified")
 		self.assertEqual(result["review_status"], "Verified")
 		self.assertEqual(frappe.db.get_value("Employee", self.employee, EMPLOYEE_VERIFICATION_FIELD), "Verified")
+
+	def test_verified_requires_a_captured_fingerprint(self):
+		lga_admin = self._make_user("LGA Administrator", self.makurdi)
+		frappe.set_user(self.hr_officer.name)
+		exercise = save_verification_exercise({"company": self.makurdi, "title": "2026 Cycle", "cycle_start_date": today(), "cycle_end_date": add_days(today(), 30)})
+		record = save_verification_record({"company": self.makurdi, "exercise": exercise["name"], "employee": self.employee, "biometric_captured": 0})
+
+		frappe.set_user(lga_admin.name)
+		with self.assertRaises(frappe.ValidationError) as no_fingerprint:
+			review_verification_record(record["name"], "Verified")
+		self.assertIn("fingerprint", str(no_fingerprint.exception))
+		self.assertNotEqual(frappe.db.get_value("Employee", self.employee, EMPLOYEE_VERIFICATION_FIELD), "Verified")
+		# Not capturing it is still a legitimate exception outcome.
+		review_verification_record(record["name"], "Exception", exception_reason="Fingerprint scanner unavailable")
+		self.assertEqual(frappe.db.get_value("Employee", self.employee, EMPLOYEE_VERIFICATION_FIELD), "Review Due")
+
+	def test_verified_cannot_be_typed_in_on_desk_or_the_web_app(self):
+		frappe.set_user("Administrator")
+		employee = frappe.get_doc("Employee", self.employee)
+		employee.set(EMPLOYEE_VERIFICATION_FIELD, "Verified")
+		with self.assertRaises(frappe.ValidationError):
+			employee.save()
+		frappe.set_user(self.hr_officer.name)
+		with self.assertRaises(frappe.ValidationError):
+			update_employee(self.employee, {EMPLOYEE_VERIFICATION_FIELD: "Verified"})
 
 	def test_verification_exception_requires_a_reason(self):
 		lga_admin = self._make_user("LGA Administrator", self.makurdi)
