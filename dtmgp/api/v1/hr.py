@@ -9,7 +9,12 @@ from dtmgp.permissions.scope import (
 	require_staff_audit_access,
 )
 from dtmgp.setup.organization import PARENT_COMPANY
-from dtmgp.setup.security import EMPLOYEE_GRADE_FIELD, EMPLOYEE_SEPARATION_EXIT_TYPE_FIELD, EMPLOYEE_VERIFICATION_FIELD
+from dtmgp.setup.security import (
+	EMPLOYEE_GRADE_FIELD,
+	EMPLOYEE_SEPARATION_EXIT_TYPE_FIELD,
+	EMPLOYEE_VERIFICATION_FIELD,
+	GRADE_LEVELS,
+)
 
 EXERCISE_TRANSITIONS = {("Draft", "In Progress"): None, ("In Progress", "Completed"): None}
 DEFAULT_SEPARATION_ACTIVITIES = (
@@ -310,6 +315,8 @@ def save_employee_promotion(values, name=None):
 	current_grade = frappe.db.get_value("Employee", doc.employee, EMPLOYEE_GRADE_FIELD)
 	if not values.get("proposed_grade_level") or values["proposed_grade_level"] == current_grade:
 		frappe.throw("Proposed grade must be provided and differ from the current grade")
+	if values["proposed_grade_level"] not in GRADE_LEVELS:
+		frappe.throw("Proposed grade must be one of Level 1-15 or Con 1-12")
 	doc.promotion_details = []
 	doc.append("promotion_details", {"property": "Grade Level", "fieldname": EMPLOYEE_GRADE_FIELD, "current": current_grade, "new": values["proposed_grade_level"]})
 	doc.save()

@@ -25,8 +25,16 @@ from dtmgp.setup.security import (
 
 AGE_BANDS = ((0, 25, "Under 25"), (25, 35, "25 - 34"), (35, 45, "35 - 44"), (45, 55, "45 - 54"), (55, 60, "55 - 59"), (60, 200, "60 and above"))
 SERVICE_BANDS = ((0, 5, "Under 5 years"), (5, 10, "5 - 9 years"), (10, 20, "10 - 19 years"), (20, 30, "20 - 29 years"), (30, 35, "30 - 34 years"), (35, 200, "35+ years"))
-# Nigerian public service cadres by grade level.
-GRADE_BANDS = ((1, 6, "Junior (GL 01-06)"), (7, 12, "Senior (GL 07-12)"), (13, 17, "Management (GL 13-17)"))
+# Grade ordinal for the Con scale sits after Level 1-15, so "Con 3" -> 103 (sorting and banding).
+CON_OFFSET = 100
+# Nigerian public service cadres by grade level; the Con scale is its own band.
+GRADE_BANDS = (
+	(1, 6, "Junior (Level 1-6)"),
+	(7, 12, "Senior (Level 7-12)"),
+	(13, 15, "Management (Level 13-15)"),
+	(CON_OFFSET + 1, CON_OFFSET + 12, "Con 1-12"),
+)
+MANAGEMENT_BAND = GRADE_BANDS[2][2]
 STATUS_ORDER = ("Active", "Suspended", "Inactive", "Left")
 VERIFICATION_ORDER = ("Verified", "Pending", "Review Due")
 SALARY_MODE_ORDER = ("Bank", "Cash", "Cheque")
@@ -55,7 +63,7 @@ COMPARISON_METRICS = (
 	("nin_pct", "NIN captured", "pct"),
 	("photo_pct", "Photo captured", "pct"),
 	("bank_pct", "Bank details captured", "pct"),
-	("management_pct", "Management cadre (GL 13+)", "pct"),
+	("management_pct", "Management cadre (Level 13+)", "pct"),
 )
 COMPLETENESS = (
 	("has_bvn", "BVN"), ("has_nin", "NIN"), ("has_photo", "Photo"), ("has_bank", "Bank details"),
@@ -158,7 +166,7 @@ def get_lga_comparison(companies, employees=None, today=None):
 			"share_pct": _pct(totals["active"], total_active),
 			"verified_pct": _pct(totals["verified"], totals["active"]),
 			"female_pct": _pct(totals["female"], totals["male"] + totals["female"]),
-			"management_pct": _pct(grade[GRADE_BANDS[-1][2]], totals["active"]),
+			"management_pct": _pct(grade[MANAGEMENT_BAND], totals["active"]),
 			"grade_bands": grade,
 			**{f"{key[4:]}_pct": _pct(sum(1 for row in active if row[key]), len(active)) for key, _label in COMPLETENESS},
 		})
@@ -221,7 +229,7 @@ def _breakdown(name, employees, active, today):
 	if name == "gender":
 		return _sorted_desc(_count(active, lambda row: row.gender))
 	if name == "grade_level":
-		counts = _count(active, lambda row: (row.get(EMPLOYEE_GRADE_FIELD) or "").strip().upper())
+		counts = _count(active, lambda row: grade_label(row.get(EMPLOYEE_GRADE_FIELD)))
 		return [{"label": label, "value": counts[label]} for label in sorted(counts, key=_grade_sort_key)]
 	if name == "grade_band":
 		counts = _count(active, lambda row: _grade_band(row.get(EMPLOYEE_GRADE_FIELD)))
@@ -286,9 +294,21 @@ def _top(rows, noun):
 	return [*rows[: TOP_N - 1], {"label": f"All other {noun}", "value": rest}]
 
 
+def grade_label(value):
+	"""Canonical grade label ("Level 8", "Con 3"); legacy forms such as "GL 08" map to Level."""
+	value = (value or "").strip()
+	number = _grade_number(value)
+	if number is None:
+		return value
+	return f"Con {number - CON_OFFSET}" if number > CON_OFFSET else f"Level {number}"
+
+
 def _grade_number(label):
 	match = re.search(r"\d+", label or "")
-	return cint(match.group()) if match else None
+	if not match:
+		return None
+	number = cint(match.group())
+	return CON_OFFSET + number if (label or "").strip().upper().startswith("CON") else number
 
 
 def _grade_sort_key(label):

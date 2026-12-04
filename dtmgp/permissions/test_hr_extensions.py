@@ -159,7 +159,7 @@ class TestHRExtensions(FrappeTestCase):
 	def test_promotion_submission_updates_employee_grade_and_blocks_self_approval(self):
 		lga_admin = self._make_user("LGA Administrator", self.makurdi)
 		frappe.set_user(self.hr_officer.name)
-		created = save_employee_promotion({"employee": self.employee, "promotion_date": today(), "proposed_grade_level": "GL 10"})
+		created = save_employee_promotion({"employee": self.employee, "promotion_date": today(), "proposed_grade_level": "Level 10"})
 
 		with self.assertRaises(frappe.PermissionError):
 			submit_employee_promotion(created["name"])
@@ -167,7 +167,7 @@ class TestHRExtensions(FrappeTestCase):
 		frappe.set_user(lga_admin.name)
 		result = submit_employee_promotion(created["name"])
 		self.assertEqual(result["docstatus"], 1)
-		self.assertEqual(frappe.db.get_value("Employee", self.employee, EMPLOYEE_GRADE_FIELD), "GL 10")
+		self.assertEqual(frappe.db.get_value("Employee", self.employee, EMPLOYEE_GRADE_FIELD), "Level 10")
 
 	def test_promotion_is_denied_across_lga(self):
 		gboko_hr_officer = self._make_user("HR Officer", self.gboko)

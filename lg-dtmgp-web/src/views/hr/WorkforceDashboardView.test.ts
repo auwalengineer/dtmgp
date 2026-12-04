@@ -3,14 +3,14 @@ import { createPinia, setActivePinia } from "pinia";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const row = (label: string, value: number) => ({ label, value });
-const GRADE = { "Junior (GL 01-06)": 2, "Senior (GL 07-12)": 4, "Management (GL 13-17)": 1 };
+const GRADE = { "Junior (Level 1-6)": 2, "Senior (Level 7-12)": 4, "Management (Level 13-15)": 1 };
 function lga(name: string, active: number, extra: Record<string, unknown> = {}) {
   return {
     company: `${name} Local Government Area`, label: `${name} LGA`, total: active + 1, active, left: 1, verified: Math.floor(active / 2),
     pending_verification: active - Math.floor(active / 2), retiring_12m: 1, past_retirement: 0, joined_this_year: 0,
     average_age: active ? 42 : null, average_service: active ? 12 : null, male: Math.ceil(active / 2), female: Math.floor(active / 2),
     share_pct: 0, verified_pct: active ? 50 : 0, female_pct: active ? 40 : 0, management_pct: 10, bvn_pct: 80, nin_pct: 70,
-    photo_pct: 20, bank_pct: 90, phone_pct: 50, first_appointment_pct: 60, grade_bands: active ? GRADE : { "Junior (GL 01-06)": 0, "Senior (GL 07-12)": 0, "Management (GL 13-17)": 0 },
+    photo_pct: 20, bank_pct: 90, phone_pct: 50, first_appointment_pct: 60, grade_bands: active ? GRADE : { "Junior (Level 1-6)": 0, "Senior (Level 7-12)": 0, "Management (Level 13-15)": 0 },
     ...extra,
   };
 }
@@ -24,7 +24,7 @@ const SUMMARY = {
   breakdowns: {
     lga: [{ label: "Makurdi LGA", company: "Makurdi Local Government Area", value: 7, verified: 5 }],
     status: [row("Active", 10), row("Left", 2)], gender: [row("Female", 5), row("Male", 5)],
-    grade_level: [row("GL 06", 4), row("GL 10", 6)], grade_band: [row("Junior (GL 01-06)", 4), row("Senior (GL 07-12)", 6)],
+    grade_level: [row("Level 6", 4), row("Level 10", 6)], grade_band: [row("Junior (Level 1-6)", 4), row("Senior (Level 7-12)", 6)],
     verification: [row("Verified", 6), row("Pending", 4)], age_band: [row("25 - 34", 4), row("35 - 44", 6)],
     service_band: [row("5 - 9 years", 4), row("10 - 19 years", 6)], department: [row("Works", 6), row("Health", 4)],
     designation: [row("Clerk", 6)], rank: [row("Senior Officer", 3)], salary_mode: [row("Bank", 9), row("Cash", 1)],
@@ -100,7 +100,7 @@ describe("WorkforceDashboardView", () => {
 
     // Must equal REPORT_COLUMNS["hr.lga-comparison"] in dtmgp/api/v1/report_exports.py.
     expect(wrapper.findComponent(ReportActions).props("columns")).toEqual([
-      "LGA", "Active", "Share %", "Verified %", "Female %", "Avg age", "Avg service (yrs)", "GL 13+ %", "Retiring 12m",
+      "LGA", "Active", "Share %", "Verified %", "Female %", "Avg age", "Avg service (yrs)", "Level 13+ %", "Retiring 12m",
       "Past retirement", "Appointed this yr", "BVN %", "NIN %", "Photo %", "Bank %",
     ]);
   });

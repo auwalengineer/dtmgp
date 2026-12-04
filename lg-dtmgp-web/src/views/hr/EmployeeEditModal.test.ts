@@ -5,7 +5,7 @@ const EDIT_PAYLOAD = {
   values: {
     first_name: "Aondo", middle_name: null, last_name: "Terver", gender: "Male", date_of_birth: "1980-05-01",
     date_of_joining: "2010-01-04", department: "Works - MKD", designation: null, status: "Active",
-    relieving_date: null, reason_for_leaving: null, employee_number: "MKD/001", dtmgp_grade_level: "GL 08",
+    relieving_date: null, reason_for_leaving: null, employee_number: "MKD/001", dtmgp_grade_level: "Level 8",
     dtmgp_step: 3, dtmgp_rank: null, dtmgp_schedule_of_duty: null, dtmgp_verification_status: "Pending",
     dtmgp_date_of_first_appointment: "2010-01-04", dtmgp_date_of_present_appointment: null, date_of_retirement: "2040-05-01",
     dtmgp_local_govt_of_payment: "Makurdi", salary_mode: "Bank", bank_name: "Zenith Bank Plc", bank_ac_no: "1012345678", cell_number: "08030000000", personal_email: null, person_to_be_contacted: null,
@@ -15,6 +15,7 @@ const EDIT_PAYLOAD = {
   readonly: { name: "HR-EMP-0001", employee_name: "Aondo Terver", company: "Makurdi Local Government Area", image: null, dtmgp_verification_status: "Pending", dtmgp_retire_year_by_age: "2040-05-01", dtmgp_retire_year_by_appointment: "2045-01-04" },
   pay_points: ["Gboko", "Makurdi"],
   salary_modes: ["Bank", "Cash", "Cheque"],
+  grade_levels: ["Level 8", "Level 9", "Con 1"],
   banks: ["First Bank of Nigeria Limited", "Zenith Bank Plc"],
   required_fields: ["last_name", "dtmgp_bvn", "department", "dtmgp_local_govt_of_payment", "cell_number", "dtmgp_lg_of_origin", "dtmgp_council_ward"],
 };
@@ -62,7 +63,7 @@ describe("EmployeeEditModal", () => {
     const personal = wrapper.findAll(".form-grid").find((grid) => grid.isVisible())!;
     const visibleLabels = personal.findAll("label.field > span:first-child").map((label) => label.text().replace("*", ""));
     expect(visibleLabels).toEqual(expect.arrayContaining(["Grade level", "Step", "Rank", "BVN", "NIN"]));
-    await inputLabelled(wrapper, "Grade level").setValue("GL 09");
+    await inputLabelled(wrapper, "Grade level").setValue("Level 9");
     await inputLabelled(wrapper, "Step").setValue("1");
     expect(wrapper.text()).toContain("Save 2 changes");
     await wrapper.find("form").trigger("submit");
@@ -70,7 +71,7 @@ describe("EmployeeEditModal", () => {
 
     const [path, options] = apiRequest.mock.calls.at(-1)!;
     expect(path).toContain("update_employee");
-    expect(JSON.parse(String(options!.body))).toEqual({ employee: "HR-EMP-0001", values: { dtmgp_grade_level: "GL 09", dtmgp_step: 1 } });
+    expect(JSON.parse(String(options!.body))).toEqual({ employee: "HR-EMP-0001", values: { dtmgp_grade_level: "Level 9", dtmgp_step: 1 } });
     expect(wrapper.emitted("saved")).toHaveLength(1);
   });
 

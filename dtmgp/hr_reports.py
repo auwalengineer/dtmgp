@@ -41,6 +41,7 @@ from dtmgp.workforce import (
 	_grade_sort_key,
 	_pct,
 	_years,
+	grade_label,
 	short_lga,
 )
 
@@ -137,7 +138,7 @@ def nominal_roll(companies, params):
 	statewide = len(companies) > 1
 	records.sort(key=lambda row: (
 		row.company if statewide else "", departments.get(row.department) or row.department or "~",
-		-(_grade_sort_key((row.get(EMPLOYEE_GRADE_FIELD) or "").strip().upper())[1] if row.get(EMPLOYEE_GRADE_FIELD) else 0),
+		-(_grade_sort_key(grade_label(row.get(EMPLOYEE_GRADE_FIELD)))[1] if row.get(EMPLOYEE_GRADE_FIELD) else 0),
 		row.employee_name or "",
 	))
 	columns = [_col("name", "Staff ID"), _col("employee_name", "Name")]
@@ -194,7 +195,7 @@ def staff_strength(companies, params):
 			"male": sum(1 for row in active if row.gender == "Male"),
 			"female": sum(1 for row in active if row.gender == "Female"),
 			"junior": band_counts.get(bands[0], 0), "senior": band_counts.get(bands[1], 0),
-			"management": band_counts.get(bands[2], 0), "no_grade": band_counts.get(UNSPECIFIED, 0),
+			"management": band_counts.get(bands[2], 0), "con": band_counts.get(bands[3], 0), "no_grade": band_counts.get(UNSPECIFIED, 0),
 			"suspended_inactive": sum(1 for row in members if row.status in ("Suspended", "Inactive")),
 			"left": sum(1 for row in members if row.status == "Left"),
 			"on_roll": len(members),
@@ -206,8 +207,8 @@ def staff_strength(companies, params):
 		row["share_pct"] = _pct(row["active"], totals["active"])
 	columns = [
 		_col("group", GROUP_LABELS[group_by]), _col("active", "Active", "int"), _col("share_pct", "% of active", "pct"),
-		_col("male", "Male", "int"), _col("female", "Female", "int"), _col("junior", "Junior (GL 01-06)", "int"),
-		_col("senior", "Senior (GL 07-12)", "int"), _col("management", "Management (GL 13-17)", "int"),
+		_col("male", "Male", "int"), _col("female", "Female", "int"), _col("junior", bands[0], "int"),
+		_col("senior", bands[1], "int"), _col("management", bands[2], "int"), _col("con", bands[3], "int"),
 		_col("no_grade", "No grade", "int"), _col("suspended_inactive", "Suspended / inactive", "int"),
 		_col("left", "Exited", "int"), _col("on_roll", "Total on roll", "int"),
 	]
@@ -268,7 +269,7 @@ def _dimension_key(dimension, departments, today):
 	if dimension == "department":
 		return lambda row: departments.get(row.department) or row.department
 	if dimension == "grade_level":
-		return lambda row: (row.get(EMPLOYEE_GRADE_FIELD) or "").strip().upper()
+		return lambda row: grade_label(row.get(EMPLOYEE_GRADE_FIELD))
 	if dimension == "grade_band":
 		return lambda row: _grade_band(row.get(EMPLOYEE_GRADE_FIELD))
 	if dimension == "age_band":

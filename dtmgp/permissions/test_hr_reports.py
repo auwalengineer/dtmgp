@@ -29,7 +29,7 @@ class TestHRReports(FrappeTestCase):
 		super().tearDown()
 
 	def test_every_report_runs_in_scope_with_a_uniform_shape(self):
-		self._make_employee(grade="GL 08")
+		self._make_employee(grade="Level 8")
 		frappe.set_user(self.hr_officer.name)
 		for report in REPORTS:
 			result = get_hr_report(report, company=self.makurdi)
@@ -51,9 +51,9 @@ class TestHRReports(FrappeTestCase):
 			get_hr_report("staff-strength", company=self.makurdi)
 
 	def test_nominal_roll_lists_only_scoped_staff_with_filters(self):
-		mine = self._make_employee(grade="GL 10")
-		left = self._make_employee(grade="GL 10", status="Left")
-		other = self._make_employee(company=self.gboko, grade="GL 10", department=None)
+		mine = self._make_employee(grade="Level 10")
+		left = self._make_employee(grade="Level 10", status="Left")
+		other = self._make_employee(company=self.gboko, grade="Level 10", department=None)
 		frappe.set_user(self.hr_officer.name)
 
 		listed = self._names(get_hr_report("nominal-roll", company=self.makurdi, department=self.department))
@@ -65,10 +65,10 @@ class TestHRReports(FrappeTestCase):
 			get_hr_report("nominal-roll", company=self.makurdi, status="Retired")
 
 	def test_staff_strength_counts_by_gender_cadre_and_status(self):
-		self._make_employee(gender="Female", grade="GL 04")
-		self._make_employee(gender="Male", grade="GL 08")
-		self._make_employee(gender="Female", grade="GL 14")
-		self._make_employee(gender="Male", grade="GL 08", status="Suspended")
+		self._make_employee(gender="Female", grade="Level 4")
+		self._make_employee(gender="Male", grade="Level 8")
+		self._make_employee(gender="Female", grade="Level 14")
+		self._make_employee(gender="Male", grade="Level 8", status="Suspended")
 		frappe.set_user(self.hr_officer.name)
 
 		result = get_hr_report("staff-strength", company=self.makurdi, department=self.department, group_by="grade_band")
@@ -82,16 +82,17 @@ class TestHRReports(FrappeTestCase):
 			get_hr_report("staff-strength", company=self.makurdi, group_by="favourite_colour")
 
 	def test_distribution_by_grade_level_and_age_band(self):
-		self._make_employee(grade="GL 07")
-		self._make_employee(grade="GL 07")
-		self._make_employee(grade="GL 12", date_of_birth=add_months(nowdate(), -12 * 58))
+		self._make_employee(grade="Level 7")
+		self._make_employee(grade="Level 7")
+		self._make_employee(grade="Level 12", date_of_birth=add_months(nowdate(), -12 * 58))
 		frappe.set_user(self.hr_officer.name)
 
+		self._make_employee(grade="Con 2")
 		grades = get_hr_report("staff-distribution", company=self.makurdi, department=self.department, dimension="grade_level")
-		self.assertEqual({row["group"]: row["staff"] for row in grades["rows"]}, {"GL 07": 2, "GL 12": 1})
+		self.assertEqual([(row["group"], row["staff"]) for row in grades["rows"]], [("Level 7", 2), ("Level 12", 1), ("Con 2", 1)])
 		ages = get_hr_report("staff-distribution", company=self.makurdi, department=self.department, dimension="age_band")
 		self.assertEqual(next(row["staff"] for row in ages["rows"] if row["group"] == "55 - 59"), 1)
-		self.assertEqual(ages["totals"]["staff"], 3)
+		self.assertEqual(ages["totals"]["staff"], 4)
 
 	def test_retirement_forecast_lists_overdue_and_upcoming_with_basis(self):
 		overdue = self._make_employee(date_of_retirement=add_days(nowdate(), -30))
@@ -147,7 +148,7 @@ class TestHRReports(FrappeTestCase):
 		self.assertNotIn("lga", [option["value"] for option in get_hr_report_options(self.makurdi)["group_by"]])
 
 	def test_csv_export_is_rebuilt_on_the_server(self):
-		self._make_employee(gender="Female", grade="GL 09")
+		self._make_employee(gender="Female", grade="Level 9")
 		frappe.set_user(self.hr_officer.name)
 		result = export_report(
 			"hr.report.staff-strength", "Staff Strength Report", "Monthly management review",

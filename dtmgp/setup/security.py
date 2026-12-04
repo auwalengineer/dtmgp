@@ -18,6 +18,8 @@ EMPLOYEE_RETIRE_BY_SERVICE_FIELD = "dtmgp_retire_year_by_appointment"
 # Public Service Rules: retire at 60 years of age or 35 years of pensionable service, whichever comes first.
 RETIREMENT_AGE_YEARS = 60
 RETIREMENT_SERVICE_YEARS = 35
+# Grade levels on the LG salary scale (Level 1-15), then the Con scale (Con 1-12).
+GRADE_LEVELS = (*(f"Level {n}" for n in range(1, 16)), *(f"Con {n}" for n in range(1, 13)))
 NIGERIAN_BANKS = (
 	"AB Microfinance Bank Nigeria Limited", "Accion Microfinance Bank Limited", "Access Bank Plc",
 	"Addosser Microfinance Bank Limited", "Advans La Fayette Microfinance Bank Limited", "Baobab Microfinance Bank Limited",
@@ -141,7 +143,7 @@ def _employee_fields():
 	lga_options = "\n" + "\n".join(lga.name for lga in BENUE_LGAS)
 	return (
 		# Overview > Company Details: grade/step/rank/duty next to designation.
-		{"fieldname": EMPLOYEE_GRADE_FIELD, "label": "Grade Level", "fieldtype": "Data", "insert_after": "designation", "in_list_view": 1},
+		{"fieldname": EMPLOYEE_GRADE_FIELD, "label": "Grade Level", "fieldtype": "Select", "options": "\n" + "\n".join(GRADE_LEVELS), "insert_after": "designation", "in_list_view": 1},
 		{"fieldname": "dtmgp_step", "label": "Step", "fieldtype": "Int", "insert_after": EMPLOYEE_GRADE_FIELD},
 		{"fieldname": "dtmgp_rank", "label": "Rank", "fieldtype": "Data", "insert_after": "dtmgp_step"},
 		{"fieldname": "dtmgp_schedule_of_duty", "label": "Schedule of Duty", "fieldtype": "Data", "insert_after": "dtmgp_rank"},

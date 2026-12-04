@@ -42,6 +42,7 @@ const editSchema = z.object({
   }).passthrough(),
   pay_points: z.array(z.string()),
   salary_modes: z.array(z.string()),
+  grade_levels: z.array(z.string()).default([]),
   required_fields: z.array(z.string()).default([]),
   banks: z.array(z.string()),
 });
@@ -77,6 +78,12 @@ const withNone = (items: string[], none = "Not set") => [{ value: "", label: non
 // Number inputs hand back numbers through v-model, so compare as trimmed text.
 const text = (value: unknown) => String(value ?? "").trim();
 const changedFields = computed(() => FIELDS.filter((field) => text(form.value[field]) !== text(original.value[field])));
+// Keep a legacy stored value selectable so opening an old record doesn't silently clear it.
+const gradeOptions = computed(() => {
+  const levels = payload.value?.grade_levels ?? [];
+  const current = text(original.value.dtmgp_grade_level);
+  return withNone(current && !levels.includes(current) ? [current, ...levels] : levels, "Not set");
+});
 const isLeaving = computed(() => form.value.status === "Left");
 const identityError = (value: string) => (text(value) && !/^\d{11}$/.test(text(value)) ? "Must be exactly 11 digits" : "");
 const accountError = computed(() => (text(form.value.bank_ac_no) && !/^\d{10}$/.test(text(form.value.bank_ac_no)) ? "Must be a 10-digit NUBAN account number" : ""));
@@ -200,7 +207,7 @@ onBeforeUnmount(clearPendingPhoto);
           <TextField v-model="form.last_name" label="Last name" :required="isRequired('last_name')" :error="requiredError('last_name')" />
           <SelectField v-model="form.gender" label="Gender" required :options="toOptions(options.genders)" placeholder="Select gender" />
           <DateField v-model="form.date_of_birth" label="Date of birth" required />
-          <TextField v-model="form.dtmgp_grade_level" label="Grade level" placeholder="GL 08" />
+          <SelectField v-model="form.dtmgp_grade_level" label="Grade level" :options="gradeOptions" />
           <TextField v-model="form.dtmgp_step" label="Step" type="number" />
           <TextField v-model="form.dtmgp_rank" label="Rank" />
           <TextField v-model="form.dtmgp_bvn" label="BVN" :maxlength="11" :required="isRequired('dtmgp_bvn')" :error="fieldError('dtmgp_bvn', identityError(form.dtmgp_bvn))" />

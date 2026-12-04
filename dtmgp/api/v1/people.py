@@ -9,6 +9,7 @@ from dtmgp.setup.security import (
 	EMPLOYEE_RETIRE_BY_AGE_FIELD,
 	EMPLOYEE_RETIRE_BY_SERVICE_FIELD,
 	EMPLOYEE_VERIFICATION_FIELD,
+	GRADE_LEVELS,
 )
 from dtmgp.workforce import DISPLAYABLE_IMAGE_EXTENSIONS, REMOVED_PHOTO_FIELD, attached_photos, get_workforce_summary
 
@@ -184,23 +185,10 @@ def get_form_options(company=None):
 		"genders": list(EMPLOYEE_GENDERS),
 		"statuses": list(EMPLOYEE_STATUSES),
 		"verification_statuses": list(VERIFICATION_STATUSES),
-		"grade_levels": _grade_levels(companies),
+		"grade_levels": list(GRADE_LEVELS),
 		"pay_points": [lga.name for lga in BENUE_LGAS],
 		"required_fields": list(FORM_REQUIRED_EMPLOYEE_FIELDS),
 	}
-
-
-def _grade_levels(companies):
-	"""Grade levels actually recorded in scope (the field is free text), in GL order."""
-	values = frappe.get_all(
-		"Employee", filters={"company": ["in", companies], EMPLOYEE_GRADE_FIELD: ["is", "set"]},
-		pluck=EMPLOYEE_GRADE_FIELD, distinct=True,
-	)
-
-	def order(value):
-		return (int("".join(ch for ch in value if ch.isdigit()) or 0), value)
-
-	return sorted({value.strip() for value in values if value and value.strip()}, key=order)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -240,7 +228,9 @@ def save_employee(
 	doc.department = department or None
 	doc.designation = designation or None
 	doc.status = status
-	doc.set(EMPLOYEE_GRADE_FIELD, (grade_level or "").strip())
+	grade_level = (grade_level or "").strip()
+	_validate_grade_level(grade_level)
+	doc.set(EMPLOYEE_GRADE_FIELD, grade_level)
 	if not employee:
 		doc.set(EMPLOYEE_VERIFICATION_FIELD, "Pending")
 	# On an edit, an omitted value keeps what's stored rather than blanking it.
@@ -270,6 +260,7 @@ def get_employee_for_edit(employee):
 		"readonly": {**{field: doc.get(field) for field in READONLY_EMPLOYEE_FIELDS}, **employee_photo_fields(doc)},
 		"pay_points": [lga.name for lga in BENUE_LGAS],
 		"salary_modes": list(SALARY_MODES),
+		"grade_levels": list(GRADE_LEVELS),
 		"required_fields": list(FORM_REQUIRED_EMPLOYEE_FIELDS),
 		# bank_name may be a Select (Nigerian banks, via property setter) or free text; return its options if any.
 		"banks": [option for option in (frappe.get_meta("Employee").get_field("bank_name").options or "").split("\n") if option],
@@ -292,6 +283,8 @@ def update_employee(employee, values):
 			frappe.throw(f"{doc.meta.get_label(field)} is required")
 	if "gender" in values:
 		_validate_gender(values["gender"])
+	if values.get(EMPLOYEE_GRADE_FIELD):
+		_validate_grade_level(str(values[EMPLOYEE_GRADE_FIELD]).strip())
 	if values.get("salary_mode") and values["salary_mode"] not in SALARY_MODES:
 		frappe.throw(f"Salary mode must be one of: {', '.join(SALARY_MODES)}")
 	if values.get("bank_ac_no") and not (str(values["bank_ac_no"]).strip().isdigit() and len(str(values["bank_ac_no"]).strip()) == 10):
@@ -537,6 +530,11 @@ def _employees(companies):
 		filters={"company": ["in", companies]},
 		fields=["name", "status", EMPLOYEE_VERIFICATION_FIELD],
 	)
+
+
+def _validate_grade_level(grade_level):
+	if grade_level and grade_level not in GRADE_LEVELS:
+		frappe.throw("Grade level must be one of Level 1-15 or Con 1-12")
 
 
 def _validate_gender(gender):

@@ -47,7 +47,7 @@ class TestPeopleScope(FrappeTestCase):
 			"1990-01-01",
 			"2020-01-01",
 			last_name="Test",
-			grade_level="GL 08",
+			grade_level="Level 8",
 			department=self._department(self.makurdi),
 			**self._required_create_args(),
 		)
@@ -111,9 +111,9 @@ class TestPeopleScope(FrappeTestCase):
 	def test_directory_filters_narrow_the_scoped_list(self):
 		tag = uuid4().hex[:8]
 		rows = {
-			"a": {"gender": "Female", "dtmgp_grade_level": "GL 08", "dtmgp_verification_status": "Verified", "status": "Active"},
-			"b": {"gender": "Male", "dtmgp_grade_level": "GL 12", "dtmgp_verification_status": None, "status": "Active"},
-			"c": {"gender": "Male", "dtmgp_grade_level": "GL 08", "dtmgp_verification_status": "Pending", "status": "Suspended"},
+			"a": {"gender": "Female", "dtmgp_grade_level": "Level 8", "dtmgp_verification_status": "Verified", "status": "Active"},
+			"b": {"gender": "Male", "dtmgp_grade_level": "Level 12", "dtmgp_verification_status": None, "status": "Active"},
+			"c": {"gender": "Male", "dtmgp_grade_level": "Level 8", "dtmgp_verification_status": "Pending", "status": "Suspended"},
 		}
 		names = {}
 		for key, values in rows.items():
@@ -126,7 +126,7 @@ class TestPeopleScope(FrappeTestCase):
 			frappe.db.set_value("Employee", names[key], "dtmgp_verification_status", values["dtmgp_verification_status"])
 		other_lga = frappe.get_doc({
 			"doctype": "Employee", "first_name": "Filterx", "last_name": tag, "company": self.gboko, "gender": "Female",
-			"date_of_birth": "1990-01-01", "date_of_joining": "2020-01-01", "status": "Active", "dtmgp_grade_level": "GL 08",
+			"date_of_birth": "1990-01-01", "date_of_joining": "2020-01-01", "status": "Active", "dtmgp_grade_level": "Level 8",
 		}).insert().name
 
 		frappe.set_user(self.hr_officer.name)
@@ -137,12 +137,16 @@ class TestPeopleScope(FrappeTestCase):
 		self.assertEqual(found(), set(names.values()))
 		self.assertNotIn(other_lga, found(gender="Female"))
 		self.assertEqual(found(gender="Female"), {names["a"]})
-		self.assertEqual(found(grade_level="GL 08"), {names["a"], names["c"]})
-		self.assertEqual(found(grade_level="GL 08", status="Suspended"), {names["c"]})
+		self.assertEqual(found(grade_level="Level 8"), {names["a"], names["c"]})
+		self.assertEqual(found(grade_level="Level 8", status="Suspended"), {names["c"]})
 		# "Pending" includes records with no verification status at all.
 		self.assertEqual(found(verification_status="Pending"), {names["b"], names["c"]})
 		self.assertEqual(list_employees(self.makurdi, search=tag, gender="Male")["total"], 2)
-		self.assertIn("GL 12", get_form_options(self.makurdi)["grade_levels"])
+		grade_levels = get_form_options(self.makurdi)["grade_levels"]
+		self.assertEqual(grade_levels[0], "Level 1")
+		self.assertEqual(grade_levels[14:16], ["Level 15", "Con 1"])
+		self.assertEqual(grade_levels[-1], "Con 12")
+		self.assertEqual(len(grade_levels), 27)
 		with self.assertRaises(frappe.ValidationError):
 			list_employees(self.makurdi, status="Retired")
 
@@ -265,6 +269,10 @@ class TestPeopleScope(FrappeTestCase):
 			update_employee(employee, {"first_name": "  "})
 		with self.assertRaises(frappe.ValidationError):
 			update_employee(employee, {"dtmgp_bvn": "123"})
+		with self.assertRaises(frappe.ValidationError):
+			update_employee(employee, {"dtmgp_grade_level": "GL 08"})
+		self.assertEqual(update_employee(employee, {"dtmgp_grade_level": "Con 3"})["changed"], ["dtmgp_grade_level"])
+		self.assertEqual(get_employee_for_edit(employee)["grade_levels"][-1], "Con 12")
 
 	def test_gender_is_limited_to_male_and_female(self):
 		employee = self._make_employee(self.makurdi)

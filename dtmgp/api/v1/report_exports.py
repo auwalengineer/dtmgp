@@ -37,7 +37,7 @@ REPORT_COLUMNS = {
 	"hr.staff-distribution": ["Gender", "Staff"],
 	"hr.workforce-by-lga": ["LGA", "Active staff", "Verified", "Verified %"],
 	"hr.lga-comparison": [
-		"LGA", "Active", "Share %", "Verified %", "Female %", "Avg age", "Avg service (yrs)", "GL 13+ %", "Retiring 12m",
+		"LGA", "Active", "Share %", "Verified %", "Female %", "Avg age", "Avg service (yrs)", "Level 13+ %", "Retiring 12m",
 		"Past retirement", "Appointed this yr", "BVN %", "NIN %", "Photo %", "Bank %",
 	],
 	"hr.retirement-forecast": ["Measure", "Value"],

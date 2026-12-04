@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 let mockRouteParams: Record<string, string> = {};
 vi.mock("vue-router", () => ({ useRoute: () => ({ params: mockRouteParams }) }));
 
-const PROFILE = { name: "HR-0001", employee_name: "Amina Bello", image: null, company: "Makurdi Local Government Area", department: "Finance", designation: "Officer", status: "Active", gender: "Female", date_of_birth: "1990-01-01", date_of_joining: "2020-01-01", grade_level: "GL 08", verification_status: "Verified", cell_number: "0800", personal_email: "amina@example.com", emergency_contact: { person_to_be_contacted: "Bala Bello", relation: "Spouse", emergency_phone_number: "0801" }, internal_work_history: [], external_work_history: [],
+const PROFILE = { name: "HR-0001", employee_name: "Amina Bello", image: null, company: "Makurdi Local Government Area", department: "Finance", designation: "Officer", status: "Active", gender: "Female", date_of_birth: "1990-01-01", date_of_joining: "2020-01-01", grade_level: "Level 8", verification_status: "Verified", cell_number: "0800", personal_email: "amina@example.com", emergency_contact: { person_to_be_contacted: "Bala Bello", relation: "Spouse", emergency_phone_number: "0801" }, internal_work_history: [], external_work_history: [],
   sections: [
     { label: "Personal", fields: [{ label: "Date of birth", value: "1990-01-01", type: "date" }, { label: "Age", value: 36.4, type: "years" }, { label: "Qualifications", value: null, type: "text" }] },
     { label: "Pay & bank", fields: [{ label: "Account number", value: "••••••6789", type: "masked" }] },
@@ -30,7 +30,7 @@ const CAPTURED = new File(["x"], "employee-photo.jpg", { type: "image/jpeg" });
 // Stands in for the real getUserMedia component, which jsdom can't run.
 const CameraCaptureStub = { emits: ["captured", "cancel"], template: '<button class="fake-capture" type="button" @click="$emit(\'captured\', file)">Capture</button>', data: () => ({ file: CAPTURED }) };
 
-const EMPLOYEES: Employee[] = [{ name: "HR-0001", employee_name: "Amina Bello", first_name: "Amina", last_name: "Bello", company: "Makurdi Local Government Area", department: "Finance", designation: "Officer", status: "Active", date_of_joining: "2020-01-01", date_of_birth: "1990-01-01", gender: "Female", dtmgp_grade_level: "GL 08", dtmgp_verification_status: "Verified" }];
+const EMPLOYEES: Employee[] = [{ name: "HR-0001", employee_name: "Amina Bello", first_name: "Amina", last_name: "Bello", company: "Makurdi Local Government Area", department: "Finance", designation: "Officer", status: "Active", date_of_joining: "2020-01-01", date_of_birth: "1990-01-01", gender: "Female", dtmgp_grade_level: "Level 8", dtmgp_verification_status: "Verified" }];
 
 /** Picks a staff member through the searchable picker, as a user would. */
 async function pickEmployee(wrapper: VueWrapper, name = "HR-0001") {
@@ -124,15 +124,15 @@ describe("StaffSection", () => {
 
   it("applies dropdown filters immediately and clears them all", async () => {
     mockRouteParams = { section: "staff" };
-    const formOptions = { departments: [], designations: ["Officer"], genders: ["Male", "Female"], statuses: ["Active", "Left"], verification_statuses: ["Pending", "Verified"], grade_levels: ["GL 07", "GL 08"] };
+    const formOptions = { departments: [], designations: ["Officer"], genders: ["Male", "Female"], statuses: ["Active", "Left"], verification_statuses: ["Pending", "Verified"], grade_levels: ["Level 7", "Level 8"] };
     const wrapper = mount(StaffSection, { props: { employees: EMPLOYEES, total: 1, page: 1, pageSize: 25, search: "", department: "", departmentOptions: ["Finance"], canManage: false, formOptions } });
     expect(wrapper.find(".directory-clear").exists()).toBe(false);
 
     await wrapper.get('select[aria-label="Gender"]').setValue("Female");
-    await wrapper.get('select[aria-label="Grade level"]').setValue("GL 08");
+    await wrapper.get('select[aria-label="Grade level"]').setValue("Level 8");
     expect(wrapper.emitted("apply-filters")).toHaveLength(2);
     const updates = wrapper.emitted("update:filters") as [DirectoryFilters][];
-    expect(updates.at(-1)?.[0]).toMatchObject({ gender: "Female", grade_level: "GL 08", status: "" });
+    expect(updates.at(-1)?.[0]).toMatchObject({ gender: "Female", grade_level: "Level 8", status: "" });
 
     await wrapper.setProps({ filters: updates.at(-1)?.[0], department: "Finance" });
     expect(wrapper.get(".directory-clear").text()).toContain("Clear filters (3)");

@@ -76,13 +76,13 @@ def seed_hr_demo_data():
 			EMPLOYEE_VERIFICATION_FIELD: verification, "date_of_retirement": date_of_retirement,
 		}).insert(ignore_permissions=True).name
 
-	ada = make_employee("Ada", "Terna", "Female", "1990-01-01", "2019-01-15", "Accounts - MLGA", "Accountant", "GL 08")
-	iorlumun = make_employee("Iorlumun", "Aondo", "Male", "1988-05-12", "2017-03-01", "Human Resources - MLGA", "Administrative Officer", "GL 10")
-	mimi = make_employee("Mimi", "Kwaghga", "Female", "1965-02-20", "2005-01-01", "Human Resources - MLGA", "Administrative Assistant", "GL 06", date_of_retirement=add_days(today(), 60))
-	terzungwe = make_employee("Terzungwe", "Iyorja", "Male", "1992-07-30", "2021-09-01", "Legal - MLGA", "Business Analyst", "GL 09")
-	doosuur = make_employee("Doosuur", "Age", "Female", "1980-11-11", "2015-06-01", "Management - MLGA", "Consultant", "GL 12")
-	kwaghhemba = make_employee("Kwaghhemba", "Orya", "Male", "1993-03-03", "2022-01-10", "Sales - MLGA", "Associate", "GL 07")
-	bem = make_employee("Bem", "Utoo", "Male", "1975-08-08", "2010-04-01", "Purchase - MLGA", "Analyst", "GL 08")
+	ada = make_employee("Ada", "Terna", "Female", "1990-01-01", "2019-01-15", "Accounts - MLGA", "Accountant", "Level 8")
+	iorlumun = make_employee("Iorlumun", "Aondo", "Male", "1988-05-12", "2017-03-01", "Human Resources - MLGA", "Administrative Officer", "Level 10")
+	mimi = make_employee("Mimi", "Kwaghga", "Female", "1965-02-20", "2005-01-01", "Human Resources - MLGA", "Administrative Assistant", "Level 6", date_of_retirement=add_days(today(), 60))
+	terzungwe = make_employee("Terzungwe", "Iyorja", "Male", "1992-07-30", "2021-09-01", "Legal - MLGA", "Business Analyst", "Level 9")
+	doosuur = make_employee("Doosuur", "Age", "Female", "1980-11-11", "2015-06-01", "Management - MLGA", "Consultant", "Level 12")
+	kwaghhemba = make_employee("Kwaghhemba", "Orya", "Male", "1993-03-03", "2022-01-10", "Sales - MLGA", "Associate", "Level 7")
+	bem = make_employee("Bem", "Utoo", "Male", "1975-08-08", "2010-04-01", "Purchase - MLGA", "Analyst", "Level 8")
 
 	created = {"employees": [ada, iorlumun, mimi, terzungwe, doosuur, kwaghhemba, bem]}
 	frappe.db.commit()
@@ -118,7 +118,7 @@ def seed_hr_demo_data():
 	# ---- Promotions ----
 	if not frappe.db.exists("Employee Promotion", {"employee": terzungwe}):
 		frappe.set_user(hr_officer)
-		promotion = save_employee_promotion({"employee": terzungwe, "promotion_date": today(), "proposed_grade_level": "GL 11"})
+		promotion = save_employee_promotion({"employee": terzungwe, "promotion_date": today(), "proposed_grade_level": "Level 11"})
 		frappe.set_user(lga_admin)
 		submit_employee_promotion(promotion["name"])
 		created["promotion"] = promotion["name"]

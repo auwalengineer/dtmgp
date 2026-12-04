@@ -32,7 +32,7 @@ const TABLE_COLUMNS: { key: MetricKey; label: string; unit: ComparisonMetric["un
   { key: "female_pct", label: "Female", unit: "pct" },
   { key: "average_age", label: "Avg age", unit: "years" },
   { key: "average_service", label: "Avg service (yrs)", unit: "years" },
-  { key: "management_pct", label: "GL 13+", unit: "pct" },
+  { key: "management_pct", label: "Level 13+", unit: "pct" },
   { key: "retiring_12m", label: "Retiring 12m", unit: "count" },
   { key: "past_retirement", label: "Past retirement", unit: "count" },
   { key: "joined_this_year", label: "Appointed this yr", unit: "count" },
