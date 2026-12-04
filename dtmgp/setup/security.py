@@ -27,7 +27,7 @@ NIGERIAN_BANKS = (
 	"Jaiz Bank Plc", "Keystone Bank Limited", "Kuda Microfinance Bank Limited", "LapO Microfinance Bank Limited", "Lotus Bank Limited",
 	"Mutual Trust Microfinance Bank Limited", "Nova Merchant Bank", "Optimus Bank Limited", "OKPOGA MICROFINANCE BANK",
 	"Parallex Bank Limited", "Peace Microfinance Bank Limited", "Polaris Bank Limited", "PremiumTrust Bank Limited",
-	"Providus Bank Limited", "Renmoney Microfinance Bank Limited", "Sparkle Microfinance Bank Limited", "Stanbic IBTC Bank Plc",
+	"Providus Bank Limited", "Providus Unity Bank", "Renmoney Microfinance Bank Limited", "Sparkle Microfinance Bank Limited", "Stanbic IBTC Bank Plc",
 	"Standard Chartered Bank Nigeria Limited", "Sterling Bank Plc", "SunTrust Bank Nigeria Limited", "TAJ Bank Limited",
 	"Titan Trust Bank Limited", "Union Bank of Nigeria Plc", "United Bank for Africa Plc", "Unity Bank Plc",
 	"VFD Microfinance Bank Limited", "Wema Bank Plc", "Zenith Bank Plc",

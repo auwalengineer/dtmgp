@@ -11,3 +11,4 @@ dtmgp.patches.v1_0.add_finance_module_extensions
 dtmgp.patches.v1_0.add_system_administration_permissions
 dtmgp.patches.v1_0.add_employee_nominal_roll_fields
 dtmgp.patches.v1_0.make_employee_verification_read_only
+dtmgp.patches.v1_0.add_providus_unity_bank
