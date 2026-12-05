@@ -25,10 +25,21 @@ interface StaffDocument { name: string; document_type: string; document_date?: s
 
 const PROFILE_ITEMS = new Set(["staff-profiles", "digital-personnel-files", "employment-history", "next-of-kin", "staff-documents"]);
 
-const props = defineProps<{ employees: Employee[]; total: number; page: number; pageSize: number; departmentOptions: string[]; canManage: boolean; formOptions: Options }>();
+const props = defineProps<{ employees: Employee[]; total: number; page: number; pageSize: number; departmentOptions: string[]; canManage: boolean; formOptions: Options; canSearchStatewide?: boolean; activeLga?: string }>();
 const search = defineModel<string>("search", { required: true });
 const department = defineModel<string>("department", { required: true });
 const filters = defineModel<DirectoryFilters>("filters", { default: emptyDirectoryFilters });
+// Statewide search (state administrators): results span every LGA, so the LGA column
+// shows, the department filter (LGA-specific options) is dropped, and editing is
+// limited to staff in the active LGA, whose form options are the ones loaded.
+const statewide = defineModel<boolean>("statewide", { default: false });
+function setStatewide(value: boolean) {
+  statewide.value = value;
+  if (value) department.value = "";
+  emit("apply-filters");
+}
+function shortLga(company: string) { return company.replace(" Local Government Area", " LGA"); }
+function canEdit(person: Employee) { return props.canManage && (!statewide.value || person.company === props.activeLga); }
 const emit = defineEmits<{ "apply-filters": []; "change-page": [change: number]; "employee-saved": []; "photo-changed": [] }>();
 
 // Dropdown filters apply as soon as they change; the text search applies on Enter/Apply.
@@ -171,7 +182,7 @@ const showPicker = computed(() => PROFILE_ITEMS.has(activeItem.value));
   <ItemTabs :items="Object.entries(ITEM_LABELS).map(([id, label]) => ({ id, label }))" :active-id="activeItem" @select="activeItem = $event" />
 
   <template v-if="activeItem === 'staff-directory'">
-    <form class="directory-toolbar" @submit.prevent="$emit('apply-filters')"><label class="directory-search"><Search :size="17" /><input v-model="search" type="search" placeholder="Search name, ID or designation" /></label><select :value="department" class="toolbar-select" aria-label="Department" @change="setDepartment(($event.target as HTMLSelectElement).value)"><option value="">All departments</option><option v-for="item in departmentOptions" :key="item">{{ item }}</option></select><button class="secondary-action">Apply</button></form>
+    <form class="directory-toolbar" @submit.prevent="$emit('apply-filters')"><label class="directory-search"><Search :size="17" /><input v-model="search" type="search" :placeholder="statewide ? 'Search all LGAs by name, ID or designation' : 'Search name, ID or designation'" /></label><label v-if="canSearchStatewide" class="directory-scope"><input type="checkbox" :checked="statewide" @change="setStatewide(($event.target as HTMLInputElement).checked)" /> All LGAs</label><select v-if="!statewide" :value="department" class="toolbar-select" aria-label="Department" @change="setDepartment(($event.target as HTMLSelectElement).value)"><option value="">All departments</option><option v-for="item in departmentOptions" :key="item">{{ item }}</option></select><button class="secondary-action">Apply</button></form>
     <div class="directory-filters" role="group" aria-label="Filter staff">
       <select v-for="field in FILTER_FIELDS" :key="field.key" class="toolbar-select" :class="{ active: filters[field.key] }" :aria-label="field.label" :title="field.label" :value="filters[field.key]" @change="setFilter(field.key, ($event.target as HTMLSelectElement).value)">
         <option value="">{{ field.any }}</option>
@@ -179,9 +190,9 @@ const showPicker = computed(() => PROFILE_ITEMS.has(activeItem.value));
       </select>
       <button v-if="activeFilterCount" type="button" class="secondary-action directory-clear" @click="clearFilters"><X :size="14" /> Clear filters ({{ activeFilterCount }})</button>
     </div>
-    <div class="staff-table-wrap"><table class="staff-table"><thead><tr><th>Staff member</th><th>Department</th><th>Grade</th><th>Employment</th><th>Verification</th><th></th></tr></thead><tbody>
-      <tr v-for="person in employees" :key="person.name" v-record="{ doctype: 'Employee', name: person.name }"><td><div class="staff-person"><EmployeeAvatar :name="person.employee_name" :image="person.image" /><div><strong>{{ person.employee_name }}</strong><small>{{ person.name }} · {{ person.designation || "No designation" }}</small></div></div></td><td>{{ person.department || "Unassigned" }}</td><td>{{ person.dtmgp_grade_level || "-" }}</td><td><span class="table-status" :class="person.status === 'Active' ? 'success' : 'neutral'">{{ person.status }}</span></td><td><span class="verification-status" :class="person.dtmgp_verification_status === 'Verified' ? 'verified' : 'pending'">{{ person.dtmgp_verification_status || "Pending" }}</span></td><td><button v-if="canManage" class="icon-button" title="Edit employee" @click="editingEmployee = person.name"><Pencil :size="17" /></button></td></tr>
-    </tbody></table><p v-if="!employees.length" class="users-empty">{{ activeFilterCount ? "No staff match these filters." : "No staff records in scope yet." }}</p><footer class="table-footer"><span>Showing {{ employees.length }} of {{ total }} staff{{ activeFilterCount ? " matching filters" : "" }}</span><div><button :disabled="page === 1" @click="$emit('change-page', -1)"><ChevronLeft :size="14" /> Previous</button><button class="current">{{ page }}</button><button :disabled="page * pageSize >= total" @click="$emit('change-page', 1)">Next <ChevronRight :size="14" /></button></div></footer></div>
+    <div class="staff-table-wrap"><table class="staff-table"><thead><tr><th>Staff member</th><th v-if="statewide">LGA</th><th>Department</th><th>Grade</th><th>Employment</th><th>Verification</th><th></th></tr></thead><tbody>
+      <tr v-for="person in employees" :key="person.name" v-record="{ doctype: 'Employee', name: person.name }"><td><div class="staff-person"><EmployeeAvatar :name="person.employee_name" :image="person.image" /><div><strong>{{ person.employee_name }}</strong><small>{{ person.name }} · {{ person.designation || "No designation" }}</small></div></div></td><td v-if="statewide">{{ shortLga(person.company) }}</td><td>{{ person.department || "Unassigned" }}</td><td>{{ person.dtmgp_grade_level || "-" }}</td><td><span class="table-status" :class="person.status === 'Active' ? 'success' : 'neutral'">{{ person.status }}</span></td><td><span class="verification-status" :class="person.dtmgp_verification_status === 'Verified' ? 'verified' : 'pending'">{{ person.dtmgp_verification_status || "Pending" }}</span></td><td><button v-if="canEdit(person)" class="icon-button" title="Edit employee" @click="editingEmployee = person.name"><Pencil :size="17" /></button></td></tr>
+    </tbody></table><p v-if="!employees.length" class="users-empty">{{ activeFilterCount ? `No staff match these filters${statewide ? " in any LGA" : ""}.` : "No staff records in scope yet." }}</p><footer class="table-footer"><span>Showing {{ employees.length }} of {{ total }} staff{{ statewide ? " across all LGAs" : "" }}{{ activeFilterCount ? " matching filters" : "" }}</span><div><button :disabled="page === 1" @click="$emit('change-page', -1)"><ChevronLeft :size="14" /> Previous</button><button class="current">{{ page }}</button><button :disabled="page * pageSize >= total" @click="$emit('change-page', 1)">Next <ChevronRight :size="14" /></button></div></footer></div>
   </template>
 
   <template v-else-if="showPicker">

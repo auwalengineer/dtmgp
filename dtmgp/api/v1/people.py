@@ -1,8 +1,13 @@
 import frappe
 from frappe.utils import cint, date_diff, getdate, nowdate
 
-from dtmgp.audit import record_event
-from dtmgp.permissions.scope import can_manage_hr, get_requested_companies, require_hr_access
+from dtmgp.audit import record_denial, record_event
+from dtmgp.permissions.scope import (
+	can_manage_hr,
+	can_search_staff_statewide,
+	get_requested_companies,
+	require_hr_access,
+)
 from dtmgp.setup.organization import BENUE_LGAS
 from dtmgp.setup.security import (
 	EMPLOYEE_GRADE_FIELD,
@@ -142,10 +147,19 @@ def _directory_filters(companies, department, status, gender, designation, grade
 @frappe.whitelist()
 def list_employees(
 	company=None, search=None, department=None, status=None, page=1, page_size=25,
-	gender=None, designation=None, grade_level=None, verification_status=None,
+	gender=None, designation=None, grade_level=None, verification_status=None, statewide=None,
 ):
+	"""Scoped staff directory. With `statewide`, a state administrator searches every
+	LGA at once (`company` is ignored); anyone else is refused rather than silently
+	narrowed, so the UI never shows a "statewide" result that isn't."""
 	require_hr_access()
-	companies = get_requested_companies(company)
+	if cint(statewide):
+		if not can_search_staff_statewide():
+			record_denial("authorization_denied", "Statewide staff search denied")
+			frappe.throw("Only state administrators can search staff across all LGAs", frappe.PermissionError)
+		companies = get_requested_companies(None)
+	else:
+		companies = get_requested_companies(company)
 	page, page_size = max(cint(page), 1), min(max(cint(page_size), 1), 100)
 	filters = _directory_filters(companies, department, status, gender, designation, grade_level, verification_status)
 	or_filters = None

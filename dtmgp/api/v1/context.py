@@ -18,6 +18,7 @@ from dtmgp.permissions.scope import (
 	can_manage_projects,
 	can_view_analytics,
 	can_compare_lgas,
+	can_search_staff_statewide,
 	get_allowed_companies,
 	is_state_user,
 	require_authenticated_user,
@@ -51,6 +52,7 @@ def get_current_user_context():
 		"can_manage_projects": can_manage_projects(),
 		"can_view_analytics": can_view_analytics(),
 		"can_compare_lgas": can_compare_lgas(),
+		"can_search_staff_statewide": can_search_staff_statewide(),
 		"navigation": get_navigation(),
 		"csrf_token": frappe.session.data.csrf_token,
 	}

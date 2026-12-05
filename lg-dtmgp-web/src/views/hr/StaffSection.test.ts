@@ -41,13 +41,33 @@ async function pickEmployee(wrapper: VueWrapper, name = "HR-0001") {
   await flushPromises();
 }
 
-function mountSection(routeItem?: string) {
+function mountSection(routeItem?: string, extraProps: Record<string, unknown> = {}) {
   mockRouteParams = routeItem ? { section: "staff", item: routeItem } : { section: "staff" };
-  return mount(StaffSection, { props: { employees: EMPLOYEES, total: 1, page: 1, pageSize: 25, search: "", department: "", departmentOptions: ["Finance"], canManage: true, formOptions: { departments: [], designations: [], genders: [], statuses: [], verification_statuses: [] } }, global: { stubs: { CameraCapture: CameraCaptureStub } } });
+  return mount(StaffSection, { props: { employees: EMPLOYEES, total: 1, page: 1, pageSize: 25, search: "", department: "", departmentOptions: ["Finance"], canManage: true, formOptions: { departments: [], designations: [], genders: [], statuses: [], verification_statuses: [] }, ...extraProps }, global: { stubs: { CameraCapture: CameraCaptureStub } } });
 }
 
 describe("StaffSection", () => {
   beforeEach(() => { setActivePinia(createPinia()); apiRequest.mockClear(); uploadFile.mockClear(); });
+
+  it("offers the All LGAs search only to state administrators", async () => {
+    expect(mountSection().find(".directory-scope").exists()).toBe(false);
+    const wrapper = mountSection(undefined, { canSearchStatewide: true, activeLga: "Makurdi Local Government Area" });
+    await wrapper.get(".directory-scope input").setValue(true);
+    expect(wrapper.emitted("update:statewide")?.[0]).toEqual([true]);
+    expect(wrapper.emitted("apply-filters")).toBeTruthy();
+  });
+
+  it("shows each result's LGA statewide and edits only staff in the active LGA", () => {
+    const gboko: Employee = { ...EMPLOYEES[0], name: "HR-0002", employee_name: "Terna Iorver", company: "Gboko Local Government Area" };
+    mockRouteParams = { section: "staff" };
+    const wrapper = mount(StaffSection, { props: { employees: [EMPLOYEES[0], gboko], total: 2, page: 1, pageSize: 25, search: "", department: "", departmentOptions: ["Finance"], canManage: true, formOptions: { departments: [], designations: [], genders: [], statuses: [], verification_statuses: [] }, canSearchStatewide: true, activeLga: "Makurdi Local Government Area", statewide: true } });
+    expect(wrapper.findAll(".staff-table th").map((th) => th.text())).toContain("LGA");
+    const rows = wrapper.findAll(".staff-table tbody tr");
+    expect(rows[1].text()).toContain("Gboko LGA");
+    expect(rows[0].find('button[title="Edit employee"]').exists()).toBe(true);
+    expect(rows[1].find('button[title="Edit employee"]').exists()).toBe(false);
+    expect(wrapper.find('select[aria-label="Department"]').exists()).toBe(false);
+  });
 
   it("defaults to Staff Directory when no item is in the route", () => {
     const wrapper = mountSection();

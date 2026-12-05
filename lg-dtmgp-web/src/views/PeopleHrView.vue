@@ -51,6 +51,8 @@ const payroll = ref<PayrollOverview | null>(null);
 const auditExceptions = ref<AuditExceptions | null>(null);
 const search = ref("");
 const department = ref("");
+// State administrators only: search the directory across every LGA (server enforces it).
+const statewide = ref(false);
 const directoryFilters = ref<DirectoryFilters>(emptyDirectoryFilters());
 const page = ref(1);
 const total = ref(0);
@@ -94,7 +96,9 @@ async function loadModule() {
 }
 
 async function loadEmployees() {
-  const params = new URLSearchParams({ company: session.activeLga, page: String(page.value), page_size: String(pageSize) });
+  const params = new URLSearchParams({ page: String(page.value), page_size: String(pageSize) });
+  if (statewide.value && session.canSearchStaffStatewide) params.set("statewide", "1");
+  else params.set("company", session.activeLga);
   if (search.value.trim()) params.set("search", search.value.trim());
   if (department.value) params.set("department", department.value);
   for (const [key, value] of Object.entries(directoryFilters.value)) if (value) params.set(key, value);
@@ -216,7 +220,7 @@ watch(() => session.activeLga, loadModule, { immediate: true });
     <section class="hr-workspace">
       <nav class="hr-tabs" aria-label="People and HR views"><button v-for="tab in visibleTabs" :key="tab" :class="{ active: activeTab === tab }" @click="selectTab(tab)">{{ tab }}</button></nav>
 
-      <StaffSection v-if="activeTab === 'Staff directory'" :employees="employees" :total="total" :page="page" :page-size="pageSize" v-model:search="search" v-model:department="department" v-model:filters="directoryFilters" :department-options="options.departments" :can-manage="dashboard.can_manage" @apply-filters="applyFilters" @change-page="changePage" :form-options="options" @employee-saved="loadEmployees" @photo-changed="loadEmployees" />
+      <StaffSection v-if="activeTab === 'Staff directory'" :employees="employees" :total="total" :page="page" :page-size="pageSize" v-model:search="search" v-model:department="department" v-model:filters="directoryFilters" v-model:statewide="statewide" :can-search-statewide="session.canSearchStaffStatewide" :active-lga="session.activeLga" :department-options="options.departments" :can-manage="dashboard.can_manage" @apply-filters="applyFilters" @change-page="changePage" :form-options="options" @employee-saved="loadEmployees" @photo-changed="loadEmployees" />
 
       <VerificationSection v-else-if="activeTab === 'Verification'" :exercises="exercises" :active-exercise="activeExercise" :verification-records="verificationRecords" :can-manage="dashboard.can_manage" @new-exercise="openForm('exercise', { company: session.activeLga, title: '', cycle_start_date: today(), cycle_end_date: today() })" @select-exercise="selectExercise" @transition-exercise="transitionExercise" @new-record="openForm('record', { company: session.activeLga, exercise: activeExercise, employee: '', biometric_captured: 0 })" @review-record="reviewRecord" />
 

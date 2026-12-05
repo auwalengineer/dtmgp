@@ -69,6 +69,28 @@ class TestPeopleScope(FrappeTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			list_employees(self.gboko)
 
+	def test_state_administrator_searches_staff_across_all_lgas(self):
+		token = uuid4().hex[:8]
+		makurdi_employee = self._make_employee(self.makurdi, last_name=token)
+		gboko_employee = self._make_employee(self.gboko, last_name=token)
+		admin = self._make_user("State Administrator", self.makurdi)
+
+		frappe.set_user(admin.name)
+		# Statewide ignores the active LGA and returns matches from every LGA.
+		result = list_employees(self.makurdi, search=token, statewide=1)
+		self.assertEqual({row.name for row in result["items"]}, {makurdi_employee, gboko_employee})
+		self.assertEqual(result["total"], 2)
+		# Without the flag the directory stays scoped to the requested LGA.
+		self.assertEqual([row.name for row in list_employees(self.makurdi, search=token)["items"]], [makurdi_employee])
+
+	def test_statewide_staff_search_is_denied_to_lga_and_other_state_roles(self):
+		for role in ("HR Officer", "LGA Administrator", "State Auditor", "State Executive Viewer"):
+			user = self.hr_officer if role == "HR Officer" else self._make_user(role, self.makurdi)
+			frappe.set_user(user.name)
+			with self.assertRaises(frappe.PermissionError, msg=role):
+				list_employees(self.makurdi, statewide=1)
+			frappe.set_user("Administrator")
+
 	def test_hr_officer_sets_and_clears_photo_for_employee_in_own_lga(self):
 		employee = self._make_employee(self.makurdi)
 		file_url = self._attach_image(employee)
@@ -319,10 +341,10 @@ class TestPeopleScope(FrappeTestCase):
 		with self.assertRaises(frappe.PermissionError):
 			update_employee(own, {"dtmgp_rank": "X"})
 
-	def _make_employee(self, company, complete=True):
+	def _make_employee(self, company, complete=True, last_name=None):
 		"""An Employee; complete=False mimics an older/imported record missing web-app required fields."""
 		values = {
-			"doctype": "Employee", "first_name": "Photo", "last_name": uuid4().hex[:6], "company": company,
+			"doctype": "Employee", "first_name": "Photo", "last_name": last_name or uuid4().hex[:6], "company": company,
 			"gender": "Male", "date_of_birth": "1990-01-01", "date_of_joining": "2020-01-01", "status": "Active",
 		}
 		if complete:

@@ -79,6 +79,13 @@ def can_view_hr(user=None):
 	return user == "Administrator" or bool(get_user_roles(user) & HR_VIEW_ROLES)
 
 
+def can_search_staff_statewide(user=None):
+	"""State administrators may search the staff directory across every LGA at once.
+	Narrower than HR view: State Executive Viewer/State Auditor stay per-LGA."""
+	user = user or frappe.session.user
+	return user == "Administrator" or bool(get_user_roles(user) & STATE_ONLY_ROLES)
+
+
 def can_manage_hr(user=None):
 	user = user or frappe.session.user
 	return user == "Administrator" or bool(get_user_roles(user) & HR_MANAGE_ROLES)
